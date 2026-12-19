@@ -43,6 +43,11 @@ entry("sbrk");
 entry("pause");
 entry("uptime");
 entry("sync");
+# KALCHEMY[F1] stubs for custom syscalls
 entry("hello");
 entry("getprocs");
 entry("getprocinfo");
+# KALCHEMY[F2][F4][F5] stubs for trace, setpriority, klog
+entry("trace");
+entry("setpriority");
+entry("klog");

@@ -25,10 +25,14 @@ char *sys_sbrk(int, int);
 int pause(int);
 int uptime(void);
 int sync(void);
+// KALCHEMY[F1] custom syscall prototypes
 int hello(void);
 int getprocs(void);
 struct procinfo;
 int getprocinfo(struct procinfo*, int);
+int trace(int);            // KALCHEMY[F2] set syscall trace mask
+int setpriority(int, int); // KALCHEMY[F5] setpriority(pid, 0..9)
+int klog(int);             // KALCHEMY[F4] set kernel log flags, returns old flags
 
 // ulib.c
 int stat(const char *, struct stat *);

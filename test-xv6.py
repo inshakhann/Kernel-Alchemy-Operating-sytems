@@ -11,6 +11,19 @@
 import argparse, os, inspect, re, signal, subprocess, sys, time
 from subprocess import run
 
+# The test harness uses Unix tools (make, rm, ps) and Linux process handling.
+# When started from Windows, run this same script inside the project's WSL distro.
+if os.name == "nt":
+    script_dir = os.path.dirname(os.path.abspath(__file__))
+    command = ["wsl.exe", "--distribution", "Ubuntu", "--cd", script_dir,
+               "--exec", "python3", "test-xv6.py", *sys.argv[1:]]
+    try:
+        result = run(command)
+    except FileNotFoundError:
+        print("WSL was not found. Install WSL and Ubuntu, then run run-xv6.bat to set up xv6 tools.", file=sys.stderr)
+        sys.exit(1)
+    sys.exit(result.returncode)
+
 sys.stdout.reconfigure(line_buffering=True)
 
 parser = argparse.ArgumentParser()

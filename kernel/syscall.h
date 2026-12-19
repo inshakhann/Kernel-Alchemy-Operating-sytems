@@ -21,6 +21,14 @@
 #define SYS_mkdir  20
 #define SYS_close  21
 #define SYS_sync   22
-#define SYS_hello  23
-#define SYS_getprocs  24
+
+// KALCHEMY[F1] custom syscalls: hello (simple), getprocs (simple), getprocinfo (EXTENDED: copies struct array to user space)
+#define SYS_hello       23
+#define SYS_getprocs    24
 #define SYS_getprocinfo 25
+// KALCHEMY[F2] syscall tracing: trace(mask) turns on per-syscall printing for this process + its children
+#define SYS_trace       26
+// KALCHEMY[F5] scheduler support: setpriority(pid, prio)
+#define SYS_setpriority 27
+// KALCHEMY[F4] runtime switch for lifecycle/scheduler logging: klog(flags)
+#define SYS_klog        28

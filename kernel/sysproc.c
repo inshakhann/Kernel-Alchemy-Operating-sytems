@@ -112,6 +112,8 @@ sys_uptime(void)
   return xticks;
 }
 
+// ===== KALCHEMY[F1] custom syscalls =====
+// KALCHEMY[F1] syscall #1 (simple): prints from the kernel and returns 42.
 uint64
 sys_hello(void)
 {
@@ -119,6 +121,7 @@ sys_hello(void)
   return 42;
 }
 
+// KALCHEMY[F1] syscall #2 (simple): returns the number of non-UNUSED processes.
 uint64
 sys_getprocs(void)
 {
@@ -137,6 +140,8 @@ sys_getprocs(void)
 
 extern struct proc proc[NPROC];
 
+// KALCHEMY[F1] syscall #3 (EXTENDED): takes (user buffer, max) args, fills struct procinfo[]
+// for every live process with copyout(), returns the count. Extended = arguments + user-memory copy.
 uint64
 sys_getprocinfo(void)
 {
@@ -156,6 +161,7 @@ sys_getprocinfo(void)
       pi.pid = p->pid;
       pi.state = p->state;
       pi.syscall_count = p->syscall_count;
+      pi.priority = p->priority;   // KALCHEMY[F5]
       safestrcpy(pi.name, p->name, sizeof(pi.name));
       release(&p->lock);
 
@@ -167,4 +173,47 @@ sys_getprocinfo(void)
     }
   }
   return count;
+}
+
+// KALCHEMY[F2] trace(mask): set this process's trace mask (children inherit it in kfork).
+uint64
+sys_trace(void)
+{
+  int mask;
+  argint(0, &mask);
+  myproc()->tracemask = mask;
+  return 0;
+}
+
+// KALCHEMY[F5] setpriority(pid, prio): change a process's scheduling priority (0 best .. 9 worst).
+uint64
+sys_setpriority(void)
+{
+  int pid, prio;
+  struct proc *p;
+  argint(0, &pid);
+  argint(1, &prio);
+  if (prio < 0 || prio > PRIO_MAX)
+    return -1;
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->pid == pid && p->state != UNUSED) {
+      p->priority = prio;
+      release(&p->lock);
+      return 0;
+    }
+    release(&p->lock);
+  }
+  return -1;
+}
+
+// KALCHEMY[F4] klog(flags): set which kernel log messages are printed; returns the old flags.
+uint64
+sys_klog(void)
+{
+  int flags, old;
+  argint(0, &flags);
+  old = klog_flags;
+  klog_flags = flags;
+  return old;
 }

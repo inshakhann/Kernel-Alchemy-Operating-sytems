@@ -6,6 +6,11 @@
 #include "proc.h"
 #include "defs.h"
 
+// KALCHEMY[F4] kernel log switch (bit flags KLOG_* in param.h). Default: lifecycle messages only.
+// Change at runtime with the klog() syscall / "klog" user command.
+int klog_flags = KLOG_LIFE;
+#define KLOG(bit, ...) do { if (klog_flags & (bit)) printk(__VA_ARGS__); } while (0)
+
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
@@ -123,9 +128,11 @@ allocproc(void)
 
 found:
   p->pid = allocpid();
-  p->syscall_count = 0;
-  printk("[PROC] created pid=%d\n", p->pid);
+  p->syscall_count = 0;          // KALCHEMY[F3]
+  p->tracemask = 0;              // KALCHEMY[F2] tracing off by default
+  p->priority = PRIO_DEFAULT;    // KALCHEMY[F5]
   p->state = USED;
+  KLOG(KLOG_LIFE, "[PROC] pid=%d UNUSED -> USED (allocproc)\n", p->pid);   // KALCHEMY[F4]
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -290,6 +297,8 @@ kfork(void)
   np->cwd = idup(p->cwd);
 
   safestrcpy(np->name, p->name, sizeof(p->name));
+  np->tracemask = p->tracemask;   // KALCHEMY[F2] child inherits trace mask
+  np->priority = p->priority;     // KALCHEMY[F5] child inherits priority
 
   pid = np->pid;
 
@@ -301,6 +310,7 @@ kfork(void)
 
   acquire(&np->lock);
   np->state = RUNNABLE;
+  KLOG(KLOG_LIFE, "[PROC] pid=%d USED -> RUNNABLE (forked by pid=%d, prio=%d)\n", pid, p->pid, np->priority); // KALCHEMY[F4]
   release(&np->lock);
 
   return pid;
@@ -357,8 +367,8 @@ kexit(int status)
   acquire(&p->lock);
 
   p->xstate = status;
-  printk("[PROC] exiting pid=%d name=%s status=%d syscalls=%d\n", p->pid, p->name, status, p->syscall_count);
   p->state = ZOMBIE;
+  KLOG(KLOG_LIFE, "[PROC] pid=%d (%s) RUNNING -> ZOMBIE status=%d syscalls=%d\n", p->pid, p->name, status, p->syscall_count); // KALCHEMY[F4]
 
   release(&wait_lock);
 
@@ -398,6 +408,7 @@ kwait(uint64 addr)
             return -1;
           }
           pp->parent = 0;
+          KLOG(KLOG_LIFE, "[PROC] pid=%d ZOMBIE -> UNUSED (reaped by parent pid=%d)\n", pid, p->pid); // KALCHEMY[F4]
           freeproc(pp);
           release(&pp->lock);
           release(&wait_lock);
@@ -433,6 +444,7 @@ scheduler(void)
 {
   struct proc *p;
   struct cpu *c = mycpu();
+  int start = 0;   // KALCHEMY[F5] round-robin start index used to rotate among equal-priority procs
 
   c->proc = 0;
   for (;;) {
@@ -444,27 +456,46 @@ scheduler(void)
     intr_on();
     intr_off();
 
-    int found = 0;
+    // KALCHEMY[F5] MODIFIED SCHEDULER: strict priority scheduling (was plain round-robin).
+    // Pass 1: find the best (numerically lowest) priority among RUNNABLE processes.
+    int best = PRIO_MAX + 1;
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if (p->state == RUNNABLE) {
-        // Switch to chosen process.  It is the process's job
-        // to release its lock and then reacquire it
-        // before jumping back to us.
-        p->state = RUNNING;
-        if (p->pid > 2) printk("[SCHED] cpu=%d running pid=%d name=%s\n", cpuid(), p->pid, p->name);
-        c->proc = p;
-        swtch(&c->context, &p->context);
-
-        // Don't re-enable interrupts on release.
-        mycpu()->intena = 0;
-
-        // Process is done running for now.
-        // It should have changed its p->state before coming back.
-        c->proc = 0;
-        found = 1;
-      }
+      if (p->state == RUNNABLE && p->priority < best)
+        best = p->priority;
       release(&p->lock);
+    }
+
+    // Pass 2: run the first RUNNABLE process with that priority, starting after the last one
+    // we ran, so equal-priority processes still share the CPU round-robin.
+    int found = 0;
+    if (best <= PRIO_MAX) {
+      for (int i = 0; i < NPROC; i++) {
+        p = &proc[(start + i) % NPROC];
+        acquire(&p->lock);
+        if (p->state == RUNNABLE && p->priority <= best) {
+          // Switch to chosen process.  It is the process's job
+          // to release its lock and then reacquire it
+          // before jumping back to us.
+          p->state = RUNNING;
+          KLOG(KLOG_SCHED, "[SCHED] cpu=%d dispatch pid=%d name=%s prio=%d\n",
+               cpuid(), p->pid, p->name, p->priority);   // KALCHEMY[F4]
+          c->proc = p;
+          swtch(&c->context, &p->context);
+
+          // Don't re-enable interrupts on release.
+          mycpu()->intena = 0;
+
+          // Process is done running for now.
+          // It should have changed its p->state before coming back.
+          c->proc = 0;
+          found = 1;
+          start = (int)(p - proc + 1) % NPROC;
+          release(&p->lock);
+          break;
+        }
+        release(&p->lock);
+      }
     }
     if (found == 0) {
       // nothing to run; stop running on this core until an interrupt.
@@ -507,6 +538,7 @@ yield(void)
   struct proc *p = myproc();
   acquire(&p->lock);
   p->state = RUNNABLE;
+  KLOG(KLOG_STATE, "[PROC] pid=%d RUNNING -> RUNNABLE (yield)\n", p->pid);   // KALCHEMY[F4]
   sched();
   release(&p->lock);
 }
@@ -570,6 +602,7 @@ sleep(void)
   acquire(&p->lock);
   if (p->chan != 0) {
     p->state = SLEEPING;
+    KLOG(KLOG_STATE, "[PROC] pid=%d RUNNING -> SLEEPING\n", p->pid);   // KALCHEMY[F4]
     sched();
   }
   release(&p->lock);
@@ -592,6 +625,7 @@ wakeup(void *chan)
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
         p->state = RUNNABLE;
+        KLOG(KLOG_STATE, "[PROC] pid=%d SLEEPING -> RUNNABLE (wakeup)\n", p->pid);  // KALCHEMY[F4]
       }
     }
     release(&p->lock);

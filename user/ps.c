@@ -1,3 +1,4 @@
+// KALCHEMY[F1] "ps" user command: uses the extended getprocinfo() syscall.
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "kernel/procinfo.h"
@@ -17,11 +18,12 @@ main(void)
     exit(1);
   }
 
-  printf("PID\tSTATE\t\tSYSCALLS\tNAME\n");
+  printf("PID\tSTATE\t\tPRIO\tSYSCALLS\tNAME\n");  // KALCHEMY[F5] PRIO column added
   for (int i = 0; i < n; i++) {
-    printf("%d\t%s\t\t%d\t\t%s\n",
+    printf("%d\t%s\t\t%d\t%d\t\t%s\n",
            ptable[i].pid,
            states[ptable[i].state],
+           ptable[i].priority,
            ptable[i].syscall_count,
            ptable[i].name);
   }

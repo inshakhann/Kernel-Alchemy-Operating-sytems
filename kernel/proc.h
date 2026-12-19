@@ -88,7 +88,10 @@ struct proc {
   int killed;           // If non-zero, have been killed
   int xstate;           // Exit status to be returned to parent's wait
   int pid;              // Process ID
-  int syscall_count;           // Number of syscalls made by this process
+  // KALCHEMY[F3] extra per-process fields added to struct proc:
+  int syscall_count;   // number of syscalls this process has made (counted in syscall())
+  int tracemask;       // KALCHEMY[F2] bit n set => print syscall number n (inherited by fork)
+  int priority;        // KALCHEMY[F5] 0 (best) .. 9 (worst); default PRIO_DEFAULT; inherited by fork
 
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process

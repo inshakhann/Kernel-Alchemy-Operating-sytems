@@ -151,13 +151,21 @@ UPROGS=\
 	$U/_forphan\
 	$U/_dorphan\
 	$U/_sync\
-$U/_hellotest\
-$U/_procstest\
-  $U/_ps\
-  $U/_dashboard\
+	$U/_hellotest\
+	$U/_procstest\
+	$U/_ps\
+	$U/_dashboard\
+	$U/_trace\
+	$U/_tracetest\
+	$U/_klog\
+	$U/_nice\
+	$U/_lifetest\
+	$U/_schedtest\
 
-fs.img: mkfs/mkfs README $(UPROGS)
-	mkfs/mkfs fs.img README $(UPROGS)
+# KALCHEMY[F1-F6] UPROGS above: hellotest procstest ps dashboard trace tracetest klog nice lifetest schedtest are ours.
+
+fs.img: mkfs/mkfs README.md $(UPROGS)
+	mkfs/mkfs fs.img README.md $(UPROGS)
 
 -include kernel/*.d user/*.d
 

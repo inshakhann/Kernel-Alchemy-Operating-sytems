@@ -1,3 +1,4 @@
+// KALCHEMY[F6] extra demo: ANSI dashboard built on getprocs()/getprocinfo().
 #include "kernel/types.h"
 #include "kernel/stat.h"
 #include "kernel/procinfo.h"

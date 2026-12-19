@@ -12,3 +12,12 @@
 #define FSSIZE      2000              // size of file system in blocks
 #define MAXPATH     128               // maximum file path name
 #define USERSTACK   1                 // user stack pages
+
+// KALCHEMY[F5] priority scheduler range: 0 = highest priority, 9 = lowest
+#define PRIO_MAX     9
+#define PRIO_DEFAULT 5
+
+// KALCHEMY[F4] bit flags for klog(): which kernel log messages are printed
+#define KLOG_LIFE    1   // process lifecycle: alloc/fork/exit/reap (default ON)
+#define KLOG_SCHED   2   // every scheduler dispatch (very noisy)
+#define KLOG_STATE   4   // sleep / wakeup / yield state transitions (noisy)
