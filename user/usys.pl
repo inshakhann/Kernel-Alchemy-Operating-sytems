@@ -45,3 +45,4 @@ entry("uptime");
 entry("sync");
 entry("hello");
 entry("getprocs");
+entry("getprocinfo");

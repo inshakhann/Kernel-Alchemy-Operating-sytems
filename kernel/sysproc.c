@@ -1,3 +1,4 @@
+#include "procinfo.h"
 #include "types.h"
 #include "riscv.h"
 #include "defs.h"
@@ -130,6 +131,40 @@ sys_getprocs(void)
     if (p->state != UNUSED)
       count++;
     release(&p->lock);
+  }
+  return count;
+}
+
+extern struct proc proc[NPROC];
+
+uint64
+sys_getprocinfo(void)
+{
+  uint64 addr;
+  int max;
+  argaddr(0, &addr);
+  argint(1, &max);
+
+  struct proc *my_p = myproc();
+  struct proc *p;
+  struct procinfo pi;
+  int count = 0;
+
+  for(p = proc; p < &proc[NPROC] && count < max; p++) {
+    acquire(&p->lock);
+    if(p->state != UNUSED) {
+      pi.pid = p->pid;
+      pi.state = p->state;
+      pi.syscall_count = p->syscall_count;
+      safestrcpy(pi.name, p->name, sizeof(pi.name));
+      release(&p->lock);
+
+      if(copyout(my_p->pagetable, my_p->sz, addr + count * sizeof(pi), (char *)&pi, sizeof(pi)) < 0)
+        return -1;
+      count++;
+    } else {
+      release(&p->lock);
+    }
   }
   return count;
 }

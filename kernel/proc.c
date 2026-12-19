@@ -123,6 +123,7 @@ allocproc(void)
 
 found:
   p->pid = allocpid();
+  p->syscall_count = 0;
   printk("[PROC] created pid=%d\n", p->pid);
   p->state = USED;
 
@@ -356,7 +357,7 @@ kexit(int status)
   acquire(&p->lock);
 
   p->xstate = status;
-  printk("[PROC] exiting pid=%d name=%s status=%d\n", p->pid, p->name, status);
+  printk("[PROC] exiting pid=%d name=%s status=%d syscalls=%d\n", p->pid, p->name, status, p->syscall_count);
   p->state = ZOMBIE;
 
   release(&wait_lock);

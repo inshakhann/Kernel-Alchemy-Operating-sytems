@@ -27,6 +27,8 @@ int uptime(void);
 int sync(void);
 int hello(void);
 int getprocs(void);
+struct procinfo;
+int getprocinfo(struct procinfo*, int);
 
 // ulib.c
 int stat(const char *, struct stat *);
