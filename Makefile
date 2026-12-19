@@ -154,6 +154,7 @@ UPROGS=\
 $U/_hellotest\
 $U/_procstest\
   $U/_ps\
+  $U/_dashboard\
 
 fs.img: mkfs/mkfs README $(UPROGS)
 	mkfs/mkfs fs.img README $(UPROGS)
