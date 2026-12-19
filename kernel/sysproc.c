@@ -110,3 +110,26 @@ sys_uptime(void)
   release(&tickslock);
   return xticks;
 }
+
+uint64
+sys_hello(void)
+{
+  printk("Hello from xv6 kernel!\n");
+  return 42;
+}
+
+uint64
+sys_getprocs(void)
+{
+  extern struct proc proc[NPROC];
+  struct proc *p;
+  int count = 0;
+
+  for (p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state != UNUSED)
+      count++;
+    release(&p->lock);
+  }
+  return count;
+}

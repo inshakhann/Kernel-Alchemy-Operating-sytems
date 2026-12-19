@@ -123,6 +123,7 @@ allocproc(void)
 
 found:
   p->pid = allocpid();
+  printk("[PROC] created pid=%d\n", p->pid);
   p->state = USED;
 
   // Allocate a trapframe page.
@@ -355,6 +356,7 @@ kexit(int status)
   acquire(&p->lock);
 
   p->xstate = status;
+  printk("[PROC] exiting pid=%d name=%s status=%d\n", p->pid, p->name, status);
   p->state = ZOMBIE;
 
   release(&wait_lock);
@@ -449,6 +451,7 @@ scheduler(void)
         // to release its lock and then reacquire it
         // before jumping back to us.
         p->state = RUNNING;
+        if (p->pid > 2) printk("[SCHED] cpu=%d running pid=%d name=%s\n", cpuid(), p->pid, p->name);
         c->proc = p;
         swtch(&c->context, &p->context);
 
