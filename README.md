@@ -8,17 +8,41 @@ The kernel is based on MIT's xv6. See [LICENSE](LICENSE) for license information
 
 ### Windows
 
-Double-click [`run-xv6.bat`](run-xv6.bat). It checks for Ubuntu on WSL, installs the missing build tools, builds xv6, and opens QEMU in a separate terminal. First-time WSL setup may request administrator approval and a Windows restart.
+From PowerShell in the project folder, start xv6 with:
+
+```powershell
+.\run-xv6.bat
+```
+
+The launcher checks for Ubuntu on WSL, installs missing build tools, builds xv6, and starts QEMU in a terminal. It prefers Windows Terminal so the dashboard's ANSI colors render correctly. First-time WSL setup may request administrator approval and a Windows restart.
+
+At xv6's `$` prompt, start the custom dashboard with:
+
+```text
+dashboard
+```
+
+Use `1` for the process table, `2` for the process count, `3` for the kernel hello syscall, `4` for the fork demo, or `q` to exit the dashboard. The process table is a snapshot each time you select it. To exit QEMU, press **Ctrl+A**, then **X**.
+
+The `test-xv6.py` script can also be run from PowerShell. It automatically forwards to Ubuntu on WSL, so after WSL and its build tools are set up, use:
+
+```powershell
+python test-xv6.py usertests
+```
+
+Close any interactive QEMU session before running the automated tests; the test script starts its own QEMU instances.
 
 ### Linux or WSL
 
-Install `make`, `gcc`, `bc`, `perl`, QEMU system emulators, and a RISC-V GCC/binutils toolchain, then run:
+Install the build tools and emulator, then build and boot xv6:
 
 ```sh
+sudo apt update
+sudo apt install -y build-essential bc perl qemu-system-misc gcc-riscv64-unknown-elf binutils-riscv64-unknown-elf
 make qemu
 ```
 
-QEMU starts with three CPUs. Exit with **Ctrl+A**, then **X**. To run the scheduler demo with one CPU:
+At xv6's `$` prompt, run `dashboard` to open the custom menu, or run a demo command directly. QEMU starts with three CPUs. Exit with **Ctrl+A**, then **X**. To run the scheduler demo with one CPU:
 
 ```sh
 make qemu CPUS=1
@@ -33,6 +57,7 @@ The build needs `qemu-system-riscv64` version 7.2 or newer. The Makefile accepts
 | Custom syscalls | `hello()` returns 42; `getprocs()` counts active processes; `getprocinfo(buf, max)` copies process records to user memory | `kernel/syscall.h`, `kernel/syscall.c`, `kernel/sysproc.c` |
 | Syscall tracing | `trace(mask)` prints selected syscall names and return values; children inherit the mask | `kernel/syscall.c`, `kernel/sysproc.c`, `kernel/proc.c`, `user/trace.c` |
 | Process information | Adds syscall count, trace mask, and priority to `struct proc`; `ps` displays process details | `kernel/proc.h`, `kernel/procinfo.h`, `user/ps.c` |
+| Terminal dashboard | ANSI color menu for process information, syscall demos, and a fork demo | `user/dashboard.c` |
 | Lifecycle logging | `klog(flags)` selects lifecycle, scheduler, and process-state messages | `kernel/proc.c`, `kernel/param.h`, `user/klog.c` |
 | Priority scheduler | Lower numbers mean higher priority; processes with equal priority take turns | `kernel/proc.c`, `kernel/sysproc.c`, `user/nice.c` |
 | Tests and demos | Exercises syscalls, process reporting, tracing, lifecycle logging, and scheduling | `user/*test.c` |
@@ -68,6 +93,7 @@ tracetest
 trace 32 grep hello README.md
 lifetest
 ps
+dashboard
 nice <pid> <0-9>
 ```
 
@@ -104,7 +130,25 @@ Useful GDB commands include `b scheduler`, `b sys_getprocinfo`, `c`, `bt`, and `
 
 ## Tests
 
-The feature demos are `hellotest`, `procstest`, `tracetest`, `lifetest`, and `schedtest`. The repository's `test-xv6.py` script runs the upstream xv6 `usertests` and crash tests; CI runs both on Linux.
+The feature demos are `hellotest`, `procstest`, `tracetest`, `lifetest`, and `schedtest`. The repository's `test-xv6.py` script runs the upstream xv6 `usertests` and crash recovery tests. From PowerShell (Windows with WSL configured), run:
+
+```powershell
+python test-xv6.py usertests
+python test-xv6.py -q usertests
+python test-xv6.py crash
+python test-xv6.py log
+```
+
+From Linux or a WSL shell, use `python3` instead:
+
+```sh
+python3 test-xv6.py usertests
+python3 test-xv6.py -q usertests
+python3 test-xv6.py crash
+python3 test-xv6.py log
+```
+
+The script builds xv6 and starts QEMU for the selected test. The `crash` and `log` tests deliberately terminate QEMU while checking recovery. CI runs the tests on Linux.
 
 ## Project layout
 

@@ -64,11 +64,11 @@ if errorlevel 1 (
 )
 
 echo %ESC%[92m[RUN]%ESC%[0m Building xv6 and opening QEMU in a new window...
-start "Kernel Alchemy - QEMU" wsl.exe --distribution Ubuntu --cd "%CD%" --exec bash -lc "make qemu"
-if errorlevel 1 (
-    echo %ESC%[91m[ERROR]%ESC%[0m Could not open the QEMU window.
-    exit /b 1
+where wt.exe >nul 2>&1
+if not errorlevel 1 (
+    start "Kernel Alchemy - QEMU" wt.exe -w 0 new-tab --title "Kernel Alchemy - xv6" wsl.exe --distribution Ubuntu --cd "%CD%" --exec make qemu
+) else (
+    start "Kernel Alchemy - QEMU" wsl.exe --distribution Ubuntu --cd "%CD%" --exec bash -lc "make qemu"
 )
-
-echo %ESC%[92m[DONE]%ESC%[0m QEMU is running in its own window. Exit with Ctrl+A, then X.
+echo %ESC%[92m[DONE]%ESC%[0m QEMU launch command was sent to the terminal. Exit xv6 with Ctrl+A, then X.
 exit /b 0
