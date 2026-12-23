@@ -136,7 +136,9 @@ mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 # KALCHEMY[F7] agingtest
 # KALCHEMY[F9] alchemy
 # KALCHEMY[F11] taskman
+# KALCHEMY[F12] edit
 UPROGS=\
+	$U/_edit\
 	$U/_taskman\
 	$U/_alchemy\
 	$U/_agingtest\
