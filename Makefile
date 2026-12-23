@@ -206,6 +206,8 @@ QEMUOPTS += -device virtio-blk-device,drive=x0,bus=virtio-mmio-bus.0
 
 qemu: check-qemu-version $K/kernel fs.img
 	$(QEMU) $(QEMUOPTS)
+	@# KALCHEMY[F8] Ctrl-A X can stop QEMU before the UI restores the terminal.
+	@if test -t 1; then printf '\033[?2026l\033[0m\033[?7h\033[?1049l\033[?25h'; fi
 
 .gdbinit: .gdbinit.tmpl-riscv
 	sed "s/:1234/:$(GDBPORT)/" < $^ > $@

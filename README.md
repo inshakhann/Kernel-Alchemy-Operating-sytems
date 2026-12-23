@@ -156,7 +156,9 @@ The two rings return records in chronological order. Layouts are in
 `kernel/procinfo.h`. See `kernel/proc.c` for aging, `kernel/trap.c` for
 sampling, `kernel/printk.c` for logging and `kernel/console.c` for input.
 Exiting the console owner restores cooked mode even after a kill.
-`user/tui.c` decodes ANSI keys and sends each frame in one write.
+`user/tui.c` decodes ANSI keys and sends only changed cells in one write.
+The dashboard uses the alternate screen to keep redraws out of scrollback.
+Opening Shell restores the normal terminal buffer.
 The interface lives in `user/alchemy.c`, `user/taskman.c` and `user/edit.c`.
 
 ```sh

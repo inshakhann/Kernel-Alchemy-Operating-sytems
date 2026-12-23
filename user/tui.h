@@ -22,6 +22,7 @@ enum {
 int tui_start(void);
 void tui_stop(void);
 void clear(void);
+void clearline(int); // KALCHEMY[F8]
 void move(int, int);
 void cursor(int);
 void color(int);

@@ -248,7 +248,7 @@ consoleexit(int pid)
   release(&cons.lock);
   if (owner) {
     consolemode(0);
-    char reset[] = "\033[?2026l\033[0m\033[?25h"; // KALCHEMY[F8]
+    char reset[] = "\033[?2026l\033[0m\033[?7h\033[?1049l\033[?25h"; // KALCHEMY[F8]
     uartwrite(reset, sizeof(reset) - 1);
   }
 }

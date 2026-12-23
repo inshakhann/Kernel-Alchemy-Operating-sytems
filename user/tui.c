@@ -4,107 +4,192 @@
 #include "user/tui.h"
 #include "kernel/fs.h" // KALCHEMY[F10]
 
+// KALCHEMY[F8] Keep both screens off the one-page user stack.
+#define ROWS 24
+#define COLS 80
+
+struct cell {
+  char glyph[4]; // ASCII or a single-column UTF-8 box or block.
+  uchar fg, inverse;
+};
+
+static struct cell screen[ROWS][COLS], shown[ROWS][COLS];
+static int row, col, fg, inverse, visible;
+static int entering, oldrow, oldcol, oldvisible;
 static char frame[12288];
 static int used;
 
-static void
-byte(char ch)
-{
-  if (used < sizeof(frame))
-    frame[used++] = ch;
-}
-
 void
-put(char *s)
+move(int y, int x)
 {
-  while (*s)
-    byte(*s++);
-}
-
-// Clip untrusted file names and text. Never replay embedded escapes.
-void
-field(char *s, int width)
-{
-  while (width-- > 0 && *s) {
-    byte(*s >= ' ' && *s <= '~' ? *s : ' ');
-    s++;
-  }
-}
-
-void
-number(uint64 n)
-{
-  char digits[20];
-  int i = 0;
-  do {
-    digits[i++] = '0' + n % 10;
-  } while ((n /= 10));
-  while (i)
-    byte(digits[--i]);
-}
-
-void
-move(int row, int col)
-{
-  put("\033[");
-  number(row);
-  byte(';');
-  number(col);
-  byte('H');
+  row = y - 1;
+  col = x - 1;
 }
 
 void
 cursor(int show)
 {
-  put(show ? "\033[?25h" : "\033[?25l");
+  visible = show;
 }
 
 void
 color(int c)
 {
-  if (c == TEXT)
-    put("\033[39m");
-  else {
-    put("\033[38;5;");
-    number(c);
-    byte('m');
-  }
+  fg = c;
 }
 
 void
 reverse(int on)
 {
-  put(on ? "\033[7m" : "\033[27m");
+  inverse = on;
+}
+
+// Drawing changes memory only. Keep the last column free of wrap.
+void
+put(char *s)
+{
+  while (*s && row >= 0 && row < ROWS && col >= 0 && col < COLS - 1) {
+    struct cell *c = &screen[row][col++];
+    *c = (struct cell){.fg = fg, .inverse = inverse};
+    c->glyph[0] = *s++;
+    for (int i = 1; i < 3 && (*s & 0xc0) == 0x80; i++)
+      c->glyph[i] = *s++;
+  }
+}
+
+void
+field(char *s, int width)
+{
+  while (width-- > 0 && *s) {
+    char ch[] = {*s >= ' ' && *s <= '~' ? *s : ' ', 0};
+    put(ch);
+    s++;
+  }
+}
+
+static char *
+decimal(uint64 n)
+{
+  static char digits[21];
+  char *p = digits + 20;
+  do {
+    *--p = '0' + n % 10;
+  } while ((n /= 10));
+  return p;
+}
+
+void
+number(uint64 n)
+{
+  put(decimal(n));
 }
 
 void
 clear(void)
 {
-  used = 0;
-  // KALCHEMY[F8] Terminals with synchronized updates paint on flush.
-  put("\033[0m\033[?2026h\033[?25l\033[2J\033[H");
+  memset(screen, 0, sizeof(screen));
+  row = col = fg = inverse = visible = 0;
 }
 
 void
+clearline(int y)
+{
+  if (y >= 1 && y <= ROWS)
+    memset(screen[y - 1], 0, sizeof(screen[0]));
+}
+
+static void
+emit(char *s)
+{
+  while (*s && used < sizeof(frame))
+    frame[used++] = *s++;
+}
+
+static void
+position(int y, int x)
+{
+  emit("\033[");
+  emit(decimal(y + 1));
+  emit(";");
+  emit(decimal(x + 1));
+  emit("H");
+}
+
+// KALCHEMY[F8] Overwrite changed runs in place, including erased text.
+void
 flush(void)
 {
-  put("\033[?2026l"); // KALCHEMY[F8]
-  write(1, frame, used);
   used = 0;
+  emit("\033[?2026h");
+  int start = used;
+  if (entering)
+    emit("\033[?1049h\033[?7l\033[0m\033[?25l");
+
+  int ink = TEXT, rev = 0;
+  for (int y = 0; y < ROWS; y++) {
+    if (!memcmp(screen[y], shown[y], sizeof(screen[y])))
+      continue;
+    int next = -1;
+    for (int x = 0; x < COLS - 1; x++) {
+      struct cell *c = &screen[y][x];
+      if (!memcmp(c, &shown[y][x], sizeof(*c)))
+        continue;
+      if (x != next)
+        position(y, x);
+      if (ink != c->fg) {
+        ink = c->fg;
+        if (ink == TEXT)
+          emit("\033[39m");
+        else {
+          emit("\033[38;5;");
+          emit(decimal(ink));
+          emit("m");
+        }
+      }
+      if (rev != c->inverse) {
+        rev = c->inverse;
+        emit(rev ? "\033[7m" : "\033[27m");
+      }
+      emit(c->glyph[0] ? c->glyph : " ");
+      shown[y][x] = *c;
+      next = x + 1;
+    }
+  }
+  if (ink || rev)
+    emit("\033[0m");
+  if (visible &&
+      (used != start || !oldvisible || row != oldrow || col != oldcol))
+    position(row, col);
+  if (visible != oldvisible)
+    emit(visible ? "\033[?25h" : "\033[?25l");
+  if (used == start)
+    return;
+  emit("\033[?2026l");
+  write(1, frame, used);
+  entering = 0;
+  oldvisible = visible;
+  oldrow = row;
+  oldcol = col;
 }
 
 int
 tui_start(void)
 {
-  return consmode(RAW | NONBLOCK);
+  if (consmode(RAW | NONBLOCK) < 0)
+    return -1;
+  memset(shown, 0, sizeof(shown));
+  entering = 1;
+  oldvisible = 0;
+  return 0;
 }
 
 void
 tui_stop(void)
 {
-  clear();
-  cursor(1);
-  flush();
+  // KALCHEMY[F8] Restore the shell's screen, wrapping and cursor.
+  static char restore[] = "\033[0m\033[?7h\033[?1049l\033[?25h";
+  if (!entering)
+    write(1, restore, sizeof(restore) - 1);
   consmode(0);
 }
 
@@ -132,7 +217,7 @@ static void
 two(int n)
 {
   if (n < 10)
-    byte('0');
+    put("0");
   number(n);
 }
 
@@ -148,9 +233,9 @@ title(char *name)
   move(1, 64);
   put("up  ");
   two(seconds / 3600);
-  byte(':');
+  put(":");
   two(seconds / 60 % 60);
-  byte(':');
+  put(":");
   two(seconds % 60);
   color(TEXT);
 }
@@ -218,8 +303,10 @@ filename(char *name)
 {
   int n = 0, full = 0;
   for (;;) {
+    clearline(23); // KALCHEMY[F10] Erase the old prompt in memory.
     move(23, 3);
-    put("\033[KFile name  ");
+    color(TEXT);
+    put("File name  ");
     if (full) {
       move(23, 32);
       color(DANGER);

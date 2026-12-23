@@ -54,10 +54,8 @@ run(char *path, char **argv, int prompt)
   if (tui_start() < 0)
     exit(1);
   if (pid < 0 || prompt) {
-    if (pid < 0)
-      put("Cannot fork\n");
-    put("\nPress any key to return");
-    flush();
+    // KALCHEMY[F10] Keep the result visible until the next dashboard frame.
+    printf("%s\nPress any key to return\n", pid < 0 ? "Cannot fork" : "");
     getkey();
   }
 }
@@ -292,8 +290,8 @@ files(void)
       if (filename(name))
         edit(name);
     } else if (k == 'd' && strcmp(it->name, "..")) {
+      clearline(23); // KALCHEMY[F10] Clear any previous error.
       move(23, 3);
-      put("\033[K"); // KALCHEMY[F10] Clear any previous error.
       color(DANGER);
       put("Delete ");
       field(it->name, DIRSIZ);
