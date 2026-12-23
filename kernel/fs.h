@@ -28,10 +28,13 @@ struct superblock {
 #define MAXFILE   (NDIRECT + NINDIRECT)
 #define NLINK_MAX 32767 // nlink is a short; refuse links past its maximum
 
+// KALCHEMY[F13] Regular files have no device number. mkfs marks them here.
+#define IMAGE_FILE 1
+
 // On-disk inode structure
 struct dinode {
   short type;              // File type
-  short major;             // Major device number (T_DEVICE only)
+  short major;             // Device major or IMAGE_FILE for bundled files
   short minor;             // Minor device number (T_DEVICE only)
   short nlink;             // Number of links to inode in file system
   uint size;               // Size of file (bytes)

@@ -61,8 +61,13 @@ panel. The dashboard shows online CPUs and the kernel limit separately.
 
 In Files, **n** opens a name prompt. **d** asks for confirmation and
 **y** deletes the selected entry. Any other key cancels. The browser
-starts at the root and returns there when closed. xv6 stores programs
-alongside documents, so check the selected name before deleting it.
+starts at the root and returns there when closed.
+
+<!-- KALCHEMY[F13] User files -->
+Files shows documents and folders created in xv6, including those made
+in Shell. The image builder marks bundled files in their inodes, so
+programs, the bundled README and links to them stay hidden. Devices are
+also hidden. Shell commands such as ls still show the whole directory.
 
 <!-- KALCHEMY[F12] Editor -->
 

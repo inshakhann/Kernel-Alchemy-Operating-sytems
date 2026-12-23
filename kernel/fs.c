@@ -499,6 +499,7 @@ stati(struct inode *ip, struct stat *st)
   st->ino = ip->inum;
   st->type = ip->type;
   st->nlink = ip->nlink;
+  st->bundled = ip->type == T_FILE && ip->major == IMAGE_FILE; // KALCHEMY[F13]
   st->size = ip->size;
 }
 

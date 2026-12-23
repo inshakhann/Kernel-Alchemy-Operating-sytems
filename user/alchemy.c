@@ -195,22 +195,28 @@ listing(int top)
   int fd = open(".", O_RDONLY);
   if (fd < 0)
     return -1;
+  // KALCHEMY[F13] Filter before counting so paging skips system files.
+  struct stat dir;
+  if (fstat(fd, &dir) < 0) {
+    close(fd);
+    return -1;
+  }
   struct dirent de;
   int n = 0;
   while (read(fd, &de, sizeof(de)) == sizeof(de)) {
-    if (!de.inum || (de.name[0] == '.' && !de.name[1]))
+    if (!de.inum)
       continue;
-    int i = n++ - top;
-    if (i < 0 || i >= ROWS)
+    struct item item = {0};
+    memmove(item.name, de.name, DIRSIZ);
+    if (!strcmp(item.name, ".") ||
+        (dir.ino == ROOTINO && !strcmp(item.name, "..")))
       continue;
-    struct item *it = &items[i];
-    memmove(it->name, de.name, DIRSIZ);
-    memset(&it->st, 0, sizeof(it->st));
-    int file = open(it->name, O_RDONLY);
-    if (file >= 0) {
-      fstat(file, &it->st);
-      close(file);
-    }
+    if (stat(item.name, &item.st) < 0 || item.st.bundled ||
+        item.st.type == T_DEVICE)
+      continue;
+    if (n >= top && n < top + ROWS)
+      items[n - top] = item;
+    n++;
   }
   close(fd);
   return n;
@@ -233,9 +239,16 @@ files(void)
     if (sel >= top + ROWS)
       top = sel - ROWS + 1;
     int n = listing(top);
-    if (n <= 0)
-      break;
-    if (sel >= n) {
+    // KALCHEMY[F13] Keep the new-file prompt available in an empty root.
+    if (n < 0) {
+      chdir("/");
+      sel = top = 0;
+      msg = "Cannot read directory";
+      n = 0;
+    }
+    if (!n)
+      sel = top = 0;
+    if (n && sel >= n) {
       sel = n - 1;
       continue;
     }
@@ -245,9 +258,15 @@ files(void)
     color(TEAL);
     put("Name                     Type                Bytes");
     move(4, 67);
-    number(sel + 1);
-    put(" / ");
-    number(n);
+    if (n) {
+      number(sel + 1);
+      put(" / ");
+      number(n);
+    } else {
+      move(6, 6);
+      color(DIM);
+      put("No user files yet. Press n to create one.");
+    }
     color(TEXT);
     for (int i = 0; i < ROWS && top + i < n; i++) {
       struct item *it = &items[i];
@@ -271,25 +290,31 @@ files(void)
     if (k < 0)
       continue;
     msg = "";
-    struct item *it = &items[sel - top];
+    struct item *it = n ? &items[sel - top] : 0; // KALCHEMY[F13]
     if (k == 'q' || k == ESC)
       break;
     if (k == UP && sel)
       sel--;
     if (k == DOWN && sel + 1 < n)
       sel++;
-    if (k == BACKSPACE || (k == ENTER && it->st.type == T_DIR)) {
+    if (k == BACKSPACE || (k == ENTER && it && it->st.type == T_DIR)) {
       if (chdir(k == BACKSPACE ? ".." : it->name) == 0)
         sel = top = 0;
       else
         msg = "Cannot open directory";
-    } else if (k == ENTER && it->st.type == T_FILE) {
+    } else if (k == ENTER && it && it->st.type == T_FILE) {
       edit(it->name);
     } else if (k == 'n') {
       char name[DIRSIZ + 1];
-      if (filename(name))
-        edit(name);
-    } else if (k == 'd' && strcmp(it->name, "..")) {
+      // KALCHEMY[F13] Never open a hidden entry through the new-file prompt.
+      if (filename(name)) {
+        struct stat st;
+        if (stat(name, &st) == 0)
+          msg = "Name already in use";
+        else
+          edit(name);
+      }
+    } else if (k == 'd' && it && strcmp(it->name, "..")) {
       clearline(23); // KALCHEMY[F10] Clear any previous error.
       move(23, 3);
       color(DANGER);

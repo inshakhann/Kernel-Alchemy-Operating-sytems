@@ -7,5 +7,6 @@ struct stat {
   uint ino;    // Inode number
   short type;  // Type of file
   short nlink; // Number of links to file
+  int bundled; // KALCHEMY[F13] Created by mkfs.
   uint64 size; // Size of file in bytes
 };

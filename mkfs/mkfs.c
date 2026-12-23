@@ -235,6 +235,8 @@ ialloc(ushort type)
 
   bzero(&din, sizeof(din));
   din.type = xshort(type);
+  if (type == T_FILE) // KALCHEMY[F13] Only files shipped in the image.
+    din.major = xshort(IMAGE_FILE);
   din.nlink = xshort(1);
   din.size = xint(0);
   winode(inum, &din);
