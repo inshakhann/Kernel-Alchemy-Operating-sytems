@@ -45,7 +45,10 @@ class QEMU(object):
         self.output = ""
         self.outbytes = bytearray()
         self.reported = 0
-        time.sleep(1)
+        # KALCHEMY[F9] Wait for the menu before sending shell input.
+        self.monitor(".*ALCHEMY xv6", timeout=60)
+        self.cmd("6")
+        self.monitor(r".*\$ ", timeout=30)
 
     def reset_fs(self):
         try:

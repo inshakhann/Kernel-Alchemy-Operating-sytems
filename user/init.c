@@ -9,7 +9,7 @@
 #include "user/user.h"
 #include "kernel/fcntl.h"
 
-char *argv[] = {"sh", 0};
+char *argv[] = {"alchemy", 0}; // KALCHEMY[F9]
 
 int
 main(void)
@@ -23,32 +23,20 @@ main(void)
   dup(0); // stdout
   dup(0); // stderr
 
+  // KALCHEMY[F9] Reap orphans and restart the dashboard.
   for (;;) {
-    // KALCHEMY[F7] No boot banner.
     pid = fork();
     if (pid < 0) {
-      printf("init: fork failed\n");
-      exit(1);
+      pause(10);
+      continue;
     }
     if (pid == 0) {
-      exec("sh", argv);
-      printf("init: exec sh failed\n");
+      exec("/alchemy", argv);
+      pause(10);
       exit(1);
     }
-
-    for (;;) {
-      // this call to wait() returns if the shell exits,
-      // or if a parentless process exits.
-      wpid = wait((int *)0);
-      if (wpid == pid) {
-        // the shell exited; restart it.
-        break;
-      } else if (wpid < 0) {
-        printf("init: wait returned an error\n");
-        exit(1);
-      } else {
-        // it was a parentless process; do nothing.
-      }
-    }
+    do {
+      wpid = wait(0);
+    } while (wpid > 0 && wpid != pid);
   }
 }

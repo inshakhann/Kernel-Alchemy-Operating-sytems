@@ -161,6 +161,8 @@ main(void)
     char *cmd = buf;
     while (*cmd == ' ' || *cmd == '\t')
       cmd++;
+    if (strcmp(cmd, "exit\n") == 0) // KALCHEMY[F9] Return to Alchemy.
+      break;
     if (*cmd == '\n') // is a blank command
       continue;
     if (cmd[0] == 'c' && cmd[1] == 'd' && cmd[2] == ' ') {
