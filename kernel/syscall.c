@@ -113,6 +113,7 @@ extern uint64 sys_klog(void);        // KALCHEMY[F4]
 
 extern uint64 sys_dmesg(void); // KALCHEMY[F7]
 extern uint64 sys_consmode(void); // KALCHEMY[F8]
+extern uint64 sys_meminfo(void); // KALCHEMY[F10]
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
@@ -147,6 +148,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_klog]        = sys_klog,         // KALCHEMY[F4]
   [SYS_dmesg] = sys_dmesg, // KALCHEMY[F7]
   [SYS_consmode] = sys_consmode, // KALCHEMY[F8]
+  [SYS_meminfo] = sys_meminfo, // KALCHEMY[F10]
   // clang-format on
 };
 
@@ -160,6 +162,7 @@ static char *syscall_names[] = {
   [SYS_close] = "close", [SYS_sync] = "sync", [SYS_hello] = "hello", [SYS_getprocs] = "getprocs",
   [SYS_getprocinfo] = "getprocinfo", [SYS_trace] = "trace", [SYS_setpriority] = "setpriority",
   [SYS_klog] = "klog",
+  [SYS_meminfo] = "meminfo", // KALCHEMY[F10]
   [SYS_consmode] = "consmode", // KALCHEMY[F8]
   [SYS_dmesg] = "dmesg", // KALCHEMY[F7]
 };

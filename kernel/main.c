@@ -4,6 +4,7 @@
 #include "riscv.h"
 #include "defs.h"
 
+int online; // KALCHEMY[F10]
 volatile static int started = 0;
 
 // start() jumps here in supervisor mode on all CPUs.
@@ -38,5 +39,6 @@ main()
     plicinithart(); // ask PLIC for device interrupts
   }
 
+  __atomic_add_fetch(&online, 1, __ATOMIC_RELAXED); // KALCHEMY[F10]
   scheduler();
 }

@@ -239,3 +239,17 @@ sys_consmode(void)
     return -1;
   return consolemode(flags);
 }
+
+// KALCHEMY[F10] Total includes pages reserved by the kernel.
+uint64
+sys_meminfo(void)
+{
+  uint64 addr;
+  argaddr(0, &addr);
+  struct proc *p = myproc();
+  struct meminfo info = {freepages(), (PHYSTOP - KERNBASE) / PGSIZE,
+                         __atomic_load_n(&online, __ATOMIC_RELAXED)};
+  if (!addr || addr >= p->sz)
+    return -1;
+  return copyout(p->pagetable, p->sz, addr, (char *)&info, sizeof(info));
+}

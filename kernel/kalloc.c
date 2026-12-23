@@ -21,6 +21,7 @@ struct run {
 struct {
   struct spinlock lock;
   struct run *freelist;
+  int free_pages; // KALCHEMY[F10]
 } kmem;
 
 void
@@ -59,6 +60,7 @@ kfree(void *pa)
   acquire(&kmem.lock);
   r->next = kmem.freelist;
   kmem.freelist = r;
+  kmem.free_pages++; // KALCHEMY[F10]
   release(&kmem.lock);
 }
 
@@ -72,11 +74,23 @@ kalloc(void)
 
   acquire(&kmem.lock);
   r = kmem.freelist;
-  if (r)
+  if (r) {
     kmem.freelist = r->next;
+    kmem.free_pages--; // KALCHEMY[F10]
+  }
   release(&kmem.lock);
 
   if (r)
     memset((char *)r, 5, PGSIZE); // fill with junk
   return (void *)r;
+}
+
+// KALCHEMY[F10] Avoid walking the free list on each refresh.
+int
+freepages(void)
+{
+  acquire(&kmem.lock);
+  int n = kmem.free_pages;
+  release(&kmem.lock);
+  return n;
 }

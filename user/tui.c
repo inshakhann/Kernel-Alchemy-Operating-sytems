@@ -208,3 +208,27 @@ getkey(void)
 {
   return getkey_timeout(-1);
 }
+
+// KALCHEMY[F10] Show the name without letting it overlap the hints.
+int
+filename(char *name)
+{
+  int n = 0;
+  for (;;) {
+    move(23, 3);
+    put("\033[KFile name  ");
+    name[n] = 0;
+    put(name);
+    cursor(1);
+    flush();
+    int key = getkey();
+    if (key == ESC || key == CTRL_Q)
+      return 0;
+    if (key == ENTER && n && strcmp(name, ".") && strcmp(name, ".."))
+      return 1;
+    if (key == BACKSPACE && n)
+      n--;
+    if (key >= 33 && key <= 126 && key != '/' && n < 14)
+      name[n++] = key;
+  }
+}

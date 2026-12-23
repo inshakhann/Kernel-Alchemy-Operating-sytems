@@ -39,6 +39,9 @@ int dmesg(struct logentry *, int); // KALCHEMY[F7]
 
 int consmode(int); // KALCHEMY[F8]
 
+struct meminfo;
+int meminfo(struct meminfo *); // KALCHEMY[F10]
+
 // ulib.c
 int stat(const char *, struct stat *);
 char *strcpy(char *, const char *);

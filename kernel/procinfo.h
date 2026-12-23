@@ -16,3 +16,8 @@ struct logentry {
   int pid;
   char text[80];
 };
+
+// KALCHEMY[F10] Physical page counts and online CPUs.
+struct meminfo {
+  int free_pages, total_pages, cpus;
+};

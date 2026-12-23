@@ -23,3 +23,6 @@ void hints(char *);
 void flush(void);
 int getkey(void);
 int getkey_timeout(int);
+
+// KALCHEMY[F10] Read one xv6 file name.
+int filename(char *);
