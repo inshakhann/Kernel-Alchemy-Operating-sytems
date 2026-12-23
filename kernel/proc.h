@@ -23,6 +23,7 @@ struct cpu {
   struct proc *proc;      // The process running on this cpu, or null.
   struct context context; // swtch() here to enter scheduler().
   int noff;               // Depth of push_off() nesting.
+  int lastpid; // KALCHEMY[F11] Last dispatch since the timer fired.
   int intena;             // Were interrupts enabled before push_off()?
 };
 
@@ -93,6 +94,7 @@ struct proc {
   uint64 tracemask; // KALCHEMY[F7] Bit n records syscall n.
   int base_priority;
   uint ready_since;
+  uint cpu_ticks, ctx_switches; // KALCHEMY[F11]
   int priority;        // KALCHEMY[F5] 0 (best) .. 9 (worst); default PRIO_DEFAULT; inherited by fork
 
   // wait_lock must be held when using this:

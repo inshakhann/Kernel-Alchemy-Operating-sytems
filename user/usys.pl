@@ -54,3 +54,4 @@ entry("klog");
 entry("dmesg"); # KALCHEMY[F7]
 entry("consmode"); # KALCHEMY[F8]
 entry("meminfo"); # KALCHEMY[F10]
+entry("getsched"); # KALCHEMY[F11]

@@ -195,3 +195,4 @@ void            virtio_disk_intr(void);
 // KALCHEMY[F10] System counters.
 int             freepages(void);
 extern int      online;
+int             schedread(uint64, int); // KALCHEMY[F11]

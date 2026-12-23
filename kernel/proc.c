@@ -126,6 +126,7 @@ found:
   p->syscall_count = 0;          // KALCHEMY[F3]
   p->tracemask = 0;              // KALCHEMY[F2] tracing off by default
   p->priority = p->base_priority = PRIO_DEFAULT; // KALCHEMY[F7]
+  p->cpu_ticks = p->ctx_switches = 0; // KALCHEMY[F11]
   p->state = USED;
   event(KLOG_LIFE, p->pid, "[PROC] pid=%d UNUSED -> USED (allocproc)", p->pid); // KALCHEMY[F7]
 
@@ -254,7 +255,9 @@ growproc(int n)
   } else if (n < 0) {
     sz = uvmdealloc(p->pagetable, sz, sz + n);
   }
+  acquire(&p->lock); // KALCHEMY[F11] Publish size to getprocinfo.
   p->sz = sz;
+  release(&p->lock);
   return 0;
 }
 
@@ -487,6 +490,8 @@ scheduler(void)
           p->state = RUNNING;
           event(KLOG_SCHED, p->pid, "[SCHED] cpu=%d dispatch pid=%d name=%s prio=%d",
                cpuid(), p->pid, p->name, p->priority); // KALCHEMY[F7]
+          p->ctx_switches++; // KALCHEMY[F11] Count dispatches.
+          c->lastpid = p->pid;
           c->proc = p;
           swtch(&c->context, &p->context);
 

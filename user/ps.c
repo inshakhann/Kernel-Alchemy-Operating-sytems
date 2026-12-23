@@ -11,7 +11,7 @@ static char *states[] = {
 int
 main(void)
 {
-  struct procinfo ptable[64];
+  static struct procinfo ptable[64]; // KALCHEMY[F11] Keep off the stack.
   int n = getprocinfo(ptable, 64);
   if (n < 0) {
     printf("ps: getprocinfo failed\n");

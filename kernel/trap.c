@@ -6,6 +6,12 @@
 #include "proc.h"
 #include "defs.h"
 
+// KALCHEMY[F11] Global timeline in interrupt order.
+#include "procinfo.h"
+static struct spinlock samplelock;
+static struct sample history[SAMPLE_CAP];
+static int head, count;
+
 struct spinlock tickslock;
 uint ticks;
 
@@ -20,6 +26,7 @@ void
 trapinit(void)
 {
   initlock(&tickslock, "time");
+  initlock(&samplelock, "samples"); // KALCHEMY[F11]
 }
 
 // set up to take exceptions and traps while in the kernel.
@@ -173,6 +180,23 @@ clockintr()
     release(&tickslock);
   }
 
+  // KALCHEMY[F11] Count running ticks. Keep short bursts on the chart too.
+  struct proc *p = myproc();
+  if (p) {
+    acquire(&p->lock);
+    p->cpu_ticks++;
+    release(&p->lock);
+  }
+  acquire(&samplelock);
+  history[head].tick = nowticks();
+  history[head].cpu = cpuid();
+  history[head].pid = p ? p->pid : mycpu()->lastpid;
+  mycpu()->lastpid = 0;
+  head = (head + 1) % SAMPLE_CAP;
+  if (count < SAMPLE_CAP)
+    count++;
+  release(&samplelock);
+
   // ask for the next timer interrupt. this also clears
   // the interrupt request. 1000000 is about a tenth
   // of a second.
@@ -224,4 +248,27 @@ uint
 nowticks(void)
 {
   return __atomic_load_n(&ticks, __ATOMIC_RELAXED);
+}
+
+// KALCHEMY[F11] Return the newest n samples in time order.
+int
+schedread(uint64 addr, int n)
+{
+  struct proc *p = myproc();
+  if (!addr || addr >= p->sz || n < 1 || n > SAMPLE_CAP)
+    return -1;
+  acquire(&samplelock);
+  if (n > count)
+    n = count;
+  for (int i = 0; i < n; i++) {
+    int slot = (head + SAMPLE_CAP - n + i) % SAMPLE_CAP;
+    if (copyout(p->pagetable, p->sz, addr, (char *)&history[slot],
+                sizeof(history[slot])) < 0) {
+      n = -1;
+      break;
+    }
+    addr += sizeof(history[slot]);
+  }
+  release(&samplelock);
+  return n;
 }

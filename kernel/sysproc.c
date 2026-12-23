@@ -60,7 +60,10 @@ sys_sbrk(void)
       return -1;
     if (addr + n > TRAPFRAME)
       return -1;
-    myproc()->sz += n;
+    struct proc *p = myproc(); // KALCHEMY[F11]
+    acquire(&p->lock);
+    p->sz += n;
+    release(&p->lock);
   }
   return addr;
 }
@@ -155,22 +158,37 @@ sys_getprocinfo(void)
   struct procinfo pi;
   int count = 0;
 
-  for(p = proc; p < &proc[NPROC] && count < max; p++) {
+  // KALCHEMY[F11] Lock the parent link before the process.
+  extern struct spinlock wait_lock;
+  if (!addr || addr >= my_p->sz || max <= 0 || max > NPROC)
+    return -1;
+  for (p = proc; p < &proc[NPROC] && count < max; p++) {
+    acquire(&wait_lock);
     acquire(&p->lock);
-    if(p->state != UNUSED) {
-      pi.pid = p->pid;
-      pi.state = p->state;
-      pi.syscall_count = p->syscall_count;
-      pi.priority = p->priority;   // KALCHEMY[F5]
-      safestrcpy(pi.name, p->name, sizeof(pi.name));
+    if (p->state == UNUSED) {
       release(&p->lock);
-
-      if(copyout(my_p->pagetable, my_p->sz, addr + count * sizeof(pi), (char *)&pi, sizeof(pi)) < 0)
-        return -1;
-      count++;
-    } else {
-      release(&p->lock);
+      release(&wait_lock);
+      continue;
     }
+    memset(&pi, 0, sizeof(pi));
+    pi.pid = p->pid;
+    pi.ppid = p->parent ? p->parent->pid : 0;
+    pi.state = p->state;
+    pi.sz = p->sz;
+    pi.syscall_count = p->syscall_count;
+    pi.priority = p->priority;
+    pi.base_priority = p->base_priority;
+    pi.cpu_ticks = p->cpu_ticks;
+    pi.ctx_switches = p->ctx_switches;
+    if (p->state == RUNNABLE)
+      pi.wait_ticks = nowticks() - p->ready_since;
+    safestrcpy(pi.name, p->name, sizeof(pi.name));
+    release(&p->lock);
+    release(&wait_lock);
+    if (copyout(my_p->pagetable, my_p->sz, addr, (char *)&pi, sizeof(pi)) < 0)
+      return -1;
+    addr += sizeof(pi);
+    count++;
   }
   return count;
 }
@@ -252,4 +270,15 @@ sys_meminfo(void)
   if (!addr || addr >= p->sz)
     return -1;
   return copyout(p->pagetable, p->sz, addr, (char *)&info, sizeof(info));
+}
+
+// KALCHEMY[F11] Take a stable snapshot of the timeline.
+uint64
+sys_getsched(void)
+{
+  uint64 addr;
+  int n;
+  argaddr(0, &addr);
+  argint(1, &n);
+  return schedread(addr, n);
 }

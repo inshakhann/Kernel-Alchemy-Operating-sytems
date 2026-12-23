@@ -15,7 +15,7 @@ check(char *what, int ok)
 int
 main(void)
 {
-  struct procinfo pi[64];
+  static struct procinfo pi[64]; // KALCHEMY[F11] Keep off the stack.
   int n, i, found = 0;
 
   check("hello() returns 42", hello() == 42);
@@ -28,6 +28,16 @@ main(void)
       found = 1;
   check("getprocinfo() lists this process with syscall_count > 0", found);
   check("getprocinfo(bad pointer) fails", getprocinfo((struct procinfo *)0xFFFFFFF0000L, 4) < 0);
+  // KALCHEMY[F11] Check the new syscall boundaries too.
+  struct sample sample;
+  struct meminfo mem;
+  check("meminfo page counts", meminfo(&mem) == 0 && mem.free_pages > 0 &&
+        mem.free_pages < mem.total_pages && mem.cpus > 0);
+  check("invalid buffers fail", meminfo(0) < 0 && getsched(0, 1) < 0 &&
+        dmesg(0, 1) < 0);
+  check("invalid counts fail", getsched(&sample, SAMPLE_CAP + 1) < 0 &&
+        getprocinfo(pi, -1) < 0 && dmesg((struct logentry *)pi, 0) < 0);
+  check("invalid flags fail", consmode(4) < 0 && klog(8) < 0);
   printf(fails ? "hellotest: %d FAILED\n" : "hellotest: ALL PASSED\n", fails);
   exit(fails != 0);
 }

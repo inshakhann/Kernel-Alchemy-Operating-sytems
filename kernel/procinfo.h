@@ -4,6 +4,10 @@ struct procinfo {
   int state;
   int syscall_count;
   char name[16];
+  // KALCHEMY[F11] Task Manager counters.
+  unsigned long sz;
+  int ppid, base_priority;
+  unsigned cpu_ticks, ctx_switches, wait_ticks;
   int priority;   // KALCHEMY[F5] added so ps can show scheduling priority
 };
 
@@ -20,4 +24,11 @@ struct logentry {
 // KALCHEMY[F10] Physical page counts and online CPUs.
 struct meminfo {
   int free_pages, total_pages, cpus;
+};
+
+// KALCHEMY[F11] One sample per CPU timer interrupt.
+#define SAMPLE_CAP 1024
+struct sample {
+  unsigned tick;
+  int cpu, pid;
 };

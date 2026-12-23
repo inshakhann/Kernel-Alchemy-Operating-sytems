@@ -35,3 +35,4 @@
 #define SYS_dmesg 30 // KALCHEMY[F7]
 #define SYS_consmode 29 // KALCHEMY[F8]
 #define SYS_meminfo 31 // KALCHEMY[F10]
+#define SYS_getsched 32 // KALCHEMY[F11]

@@ -114,6 +114,7 @@ extern uint64 sys_klog(void);        // KALCHEMY[F4]
 extern uint64 sys_dmesg(void); // KALCHEMY[F7]
 extern uint64 sys_consmode(void); // KALCHEMY[F8]
 extern uint64 sys_meminfo(void); // KALCHEMY[F10]
+extern uint64 sys_getsched(void); // KALCHEMY[F11]
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
@@ -149,6 +150,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_dmesg] = sys_dmesg, // KALCHEMY[F7]
   [SYS_consmode] = sys_consmode, // KALCHEMY[F8]
   [SYS_meminfo] = sys_meminfo, // KALCHEMY[F10]
+  [SYS_getsched] = sys_getsched, // KALCHEMY[F11]
   // clang-format on
 };
 
@@ -162,6 +164,7 @@ static char *syscall_names[] = {
   [SYS_close] = "close", [SYS_sync] = "sync", [SYS_hello] = "hello", [SYS_getprocs] = "getprocs",
   [SYS_getprocinfo] = "getprocinfo", [SYS_trace] = "trace", [SYS_setpriority] = "setpriority",
   [SYS_klog] = "klog",
+  [SYS_getsched] = "getsched", // KALCHEMY[F11]
   [SYS_meminfo] = "meminfo", // KALCHEMY[F10]
   [SYS_consmode] = "consmode", // KALCHEMY[F8]
   [SYS_dmesg] = "dmesg", // KALCHEMY[F7]
@@ -177,7 +180,9 @@ syscall(void)
   if (num > 0 && num < NELEM(syscalls) && syscalls[num]) {
     // Use num to lookup the system call function for num, call it,
     // and store its return value in p->trapframe->a0
-    p->syscall_count++;                 // KALCHEMY[F3] per-process syscall counter
+    acquire(&p->lock); // KALCHEMY[F11] Share the counter with Task Manager.
+    p->syscall_count++;
+    release(&p->lock);
     p->trapframe->a0 = syscalls[num]();
     // KALCHEMY[F7] A 64-bit mask also covers syscall 32.
     if (p->tracemask & (1UL << num))

@@ -42,6 +42,9 @@ int consmode(int); // KALCHEMY[F8]
 struct meminfo;
 int meminfo(struct meminfo *); // KALCHEMY[F10]
 
+struct sample;
+int getsched(struct sample *, int); // KALCHEMY[F11]
+
 // ulib.c
 int stat(const char *, struct stat *);
 char *strcpy(char *, const char *);
