@@ -219,8 +219,10 @@ sys_setpriority(void)
   for (p = proc; p < &proc[NPROC]; p++) {
     acquire(&p->lock);
     if (p->pid == pid && p->state != UNUSED) {
-      p->priority = p->base_priority = prio; // KALCHEMY[F7]
+      // KALCHEMY[F14] Move queued tasks before releasing their lock.
+      p->base_priority = prio;
       p->ready_since = nowticks();
+      changepriority(p, prio);
       release(&p->lock);
       return 0;
     }

@@ -104,11 +104,20 @@ agingtest
 dmesg
 ```
 
-- `schedtest` expects priorities 1, 5 and 9 to finish in that order.
-- `agingtest` keeps a priority-4 parent busy for 75 ticks. Its priority-5
-  child should run around tick 51. Each 51 ticks spent runnable reduces
-  the priority number by one, down to zero. Dispatches at the same
-  priority rotate. After running, a process returns to its base priority.
+<!-- KALCHEMY[F14] Three priority queues -->
+
+The scheduler runs the highest nonempty ready queue first. High covers
+priorities 0-2, Medium covers 3-6 and Low covers 7-9. Processes in the
+same queue take turns in FIFO order, one timer slice per turn. Task
+Manager and ps show the current queue. Changing priority across a boundary
+moves a waiting process to the tail of its new queue.
+
+- schedtest starts low, medium and high children. On one CPU the expected
+  finish order is 1, 5, 9. It also checks that priorities 3 and 6 take turns.
+- agingtest keeps a priority-2 parent busy for 75 ticks. Its priority-3
+  child should join High around tick 51. Each 51 ticks spent runnable
+  lowers the priority number by one, down to zero. After running, the
+  process returns to its base priority.
 - On multiple CPUs, `schedtest` checks that all three children finish and
   `agingtest` reports the observed delay without asserting a wait time.
 

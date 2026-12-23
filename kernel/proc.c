@@ -12,6 +12,12 @@ struct proc proc[NPROC];
 
 struct proc *initproc;
 
+// KALCHEMY[F14] All CPUs share three FIFO queues.
+static struct runqueue {
+  struct proc *head, *tail;
+} ready[NQUEUE];
+static struct spinlock ready_lock;
+
 int nextpid = 1;
 struct spinlock pid_lock;
 
@@ -49,6 +55,7 @@ procinit(void)
 {
   struct proc *p;
 
+  initlock(&ready_lock, "ready"); // KALCHEMY[F14]
   initlock(&pid_lock, "nextpid");
   initlock(&wait_lock, "wait_lock");
   for (p = proc; p < &proc[NPROC]; p++) {
@@ -219,6 +226,78 @@ proc_freepagetable(pagetable_t pagetable, uint64 sz)
   uvmfree(pagetable, sz);
 }
 
+// KALCHEMY[F14] Take p->lock before ready_lock. Never switch with both.
+static void
+enqueue(struct proc *p)
+{
+  struct runqueue *q = &ready[PRIO_QUEUE(p->priority)];
+  p->qprev = q->tail;
+  p->qnext = 0;
+  if (q->tail)
+    q->tail->qnext = p;
+  else
+    q->head = p;
+  q->tail = p;
+}
+
+static void
+dequeue(struct proc *p)
+{
+  struct runqueue *q = &ready[PRIO_QUEUE(p->priority)];
+  if (p->qprev)
+    p->qprev->qnext = p->qnext;
+  else
+    q->head = p->qnext;
+  if (p->qnext)
+    p->qnext->qprev = p->qprev;
+  else
+    q->tail = p->qprev;
+  p->qprev = p->qnext = 0;
+}
+
+// Every transition to RUNNABLE goes through here with p->lock held.
+static void
+make_ready(struct proc *p)
+{
+  p->ready_since = nowticks();
+  p->priority = p->base_priority;
+  p->state = RUNNABLE;
+  acquire(&ready_lock);
+  enqueue(p);
+  release(&ready_lock);
+}
+
+// Keep the FIFO position unless the process changes queues.
+void
+changepriority(struct proc *p, int priority)
+{
+  if (p->state == RUNNABLE && PRIO_QUEUE(priority) != PRIO_QUEUE(p->priority)) {
+    acquire(&ready_lock);
+    dequeue(p);
+    p->priority = priority;
+    enqueue(p);
+    release(&ready_lock);
+  } else {
+    p->priority = priority;
+  }
+}
+
+// Age once per global tick, even when the high queue never empties.
+void
+agequeues(void)
+{
+  for (struct proc *p = proc; p < &proc[NPROC]; p++) {
+    acquire(&p->lock);
+    if (p->state == RUNNABLE) {
+      uint boost = (nowticks() - p->ready_since) / AGE_TICKS;
+      int priority = boost >= p->base_priority ? 0 : p->base_priority - boost;
+      if (priority != p->priority)
+        changepriority(p, priority);
+    }
+    release(&p->lock);
+  }
+}
+
 // Set up first user process.
 void
 userinit(void)
@@ -230,8 +309,7 @@ userinit(void)
 
   p->cwd = namei("/");
 
-  p->ready_since = nowticks(); // KALCHEMY[F7]
-  p->state = RUNNABLE;
+  make_ready(p); // KALCHEMY[F14]
 
   release(&p->lock);
 }
@@ -313,8 +391,7 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
-  np->ready_since = nowticks(); // KALCHEMY[F7]
-  np->state = RUNNABLE;
+  make_ready(np); // KALCHEMY[F14]
   event(KLOG_LIFE, pid, "[PROC] pid=%d USED -> RUNNABLE (forked by pid=%d, prio=%d)", pid, p->pid, np->priority); // KALCHEMY[F7]
   release(&np->lock);
 
@@ -439,81 +516,55 @@ kwait(uint64 addr)
   }
 }
 
-// Per-CPU process scheduler.
-// Each CPU calls scheduler() after setting itself up.
-// Scheduler never returns.  It loops, doing:
-//  - choose a process to run.
-//  - swtch to start running that process.
-//  - eventually that process transfers control
-//    via swtch back to the scheduler.
+// KALCHEMY[F14] The first nonempty queue has the highest priority.
+static struct proc *
+first_ready(void)
+{
+  for (int q = 0; q < NQUEUE; q++)
+    if (ready[q].head)
+      return ready[q].head;
+  return 0;
+}
+
 void
 scheduler(void)
 {
-  struct proc *p;
   struct cpu *c = mycpu();
-  int start = 0;   // KALCHEMY[F5] round-robin start index used to rotate among equal-priority procs
-
   c->proc = 0;
   for (;;) {
-    // The most recent process to run may have had interrupts
-    // turned off; enable them to avoid a deadlock if all
-    // processes are waiting. Then turn them back off
-    // to avoid a possible race between an interrupt
-    // and wfi.
     intr_on();
     intr_off();
-
-    // KALCHEMY[F7] Boost once per 51 full ticks spent ready.
-    int best = PRIO_MAX + 1;
-    for (p = proc; p < &proc[NPROC]; p++) {
-      acquire(&p->lock);
-      if (p->state == RUNNABLE) {
-        uint boost = (nowticks() - p->ready_since) / 51;
-        p->priority = boost >= p->base_priority ? 0 : p->base_priority - boost;
-        if (p->priority < best)
-          best = p->priority;
-      }
-      release(&p->lock);
-    }
-
-    // Pass 2: run the first RUNNABLE process with that priority, starting after the last one
-    // we ran, so equal-priority processes still share the CPU round-robin.
-    int found = 0;
-    if (best <= PRIO_MAX) {
-      for (int i = 0; i < NPROC; i++) {
-        p = &proc[(start + i) % NPROC];
-        acquire(&p->lock);
-        if (p->state == RUNNABLE && p->priority <= best) {
-          // Switch to chosen process.  It is the process's job
-          // to release its lock and then reacquire it
-          // before jumping back to us.
-          p->state = RUNNING;
-          event(KLOG_SCHED, p->pid, "[SCHED] cpu=%d dispatch pid=%d name=%s prio=%d",
-               cpuid(), p->pid, p->name, p->priority); // KALCHEMY[F7]
-          p->ctx_switches++; // KALCHEMY[F11] Count dispatches.
-          c->lastpid = p->pid;
-          c->proc = p;
-          swtch(&c->context, &p->context);
-
-          // Don't re-enable interrupts on release.
-          mycpu()->intena = 0;
-
-          // Process is done running for now.
-          // It should have changed its p->state before coming back.
-          p->priority = p->base_priority; // KALCHEMY[F7] Reset after running.
-          c->proc = 0;
-          found = 1;
-          start = (int)(p - proc + 1) % NPROC;
-          release(&p->lock);
-          break;
-        }
-        release(&p->lock);
-      }
-    }
-    if (found == 0) {
-      // nothing to run; stop running on this core until an interrupt.
+    acquire(&ready_lock);
+    struct proc *p = first_ready();
+    release(&ready_lock);
+    if (!p) {
       asm volatile("wfi");
+      continue;
     }
+
+    // Another CPU may have taken this process while we waited for its lock.
+    acquire(&p->lock);
+    acquire(&ready_lock);
+    if (first_ready() != p) {
+      release(&ready_lock);
+      release(&p->lock);
+      continue;
+    }
+    dequeue(p);
+    p->state = RUNNING;
+    release(&ready_lock);
+
+    event(KLOG_SCHED, p->pid, "[SCHED] cpu=%d pid=%d name=%s prio=%d queue=%d",
+          cpuid(), p->pid, p->name, p->priority, PRIO_QUEUE(p->priority));
+    p->ctx_switches++;
+    c->lastpid = p->pid;
+    c->proc = p;
+    swtch(&c->context, &p->context);
+
+    mycpu()->intena = 0;
+    p->priority = p->base_priority;
+    c->proc = 0;
+    release(&p->lock);
   }
 }
 
@@ -550,8 +601,7 @@ yield(void)
 {
   struct proc *p = myproc();
   acquire(&p->lock);
-  p->ready_since = nowticks(); // KALCHEMY[F7]
-  p->state = RUNNABLE;
+  make_ready(p); // KALCHEMY[F14]
   event(KLOG_STATE, p->pid, "[PROC] pid=%d RUNNING -> RUNNABLE (yield)", p->pid); // KALCHEMY[F7]
   sched();
   release(&p->lock);
@@ -638,8 +688,7 @@ wakeup(void *chan)
       // If this waiting process has gotten so far as to actually
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
-        p->ready_since = nowticks(); // KALCHEMY[F7]
-        p->state = RUNNABLE;
+        make_ready(p); // KALCHEMY[F14]
         event(KLOG_STATE, p->pid, "[PROC] pid=%d SLEEPING -> RUNNABLE (wakeup)", p->pid); // KALCHEMY[F7]
       }
     }
@@ -664,8 +713,7 @@ kkill(int pid)
       p->killed = 1;
       if (p->state == SLEEPING) {
         // Wake process from sleep().
-        p->ready_since = nowticks(); // KALCHEMY[F7]
-        p->state = RUNNABLE;
+        make_ready(p); // KALCHEMY[F14]
       }
       release(&p->lock);
       return 0;

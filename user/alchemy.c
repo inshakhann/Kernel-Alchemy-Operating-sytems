@@ -97,7 +97,7 @@ systempanel(void)
   number(NCPU);
   put(" max");
   label(16, "Scheduler");
-  put("priority + aging");
+  put("3 queues + aging"); // KALCHEMY[F14]
   label(18, "Clock");
   put("10 ticks per second");
 }
@@ -121,9 +121,14 @@ systemview(void)
     number(NPROC); // KALCHEMY[F10]
     put(" process slots");
     move(14, 6);
-    put("Priority 0 is highest");
+    // KALCHEMY[F14] Queue boundaries match nice and Task Manager.
+    put("High 0-2   Medium 3-6");
+    move(15, 6);
+    put("Low 7-9");
     move(16, 6);
     put("Boost every 51 ticks");
+    move(18, 6);
+    put("Round-robin per queue");
     hints("q back");
     flush();
     int k = getkey_timeout(10);

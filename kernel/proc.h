@@ -97,6 +97,9 @@ struct proc {
   uint cpu_ticks, ctx_switches; // KALCHEMY[F11]
   int priority;        // KALCHEMY[F5] 0 (best) .. 9 (worst); default PRIO_DEFAULT; inherited by fork
 
+  // KALCHEMY[F14] The ready queue lock protects these links.
+  struct proc *qprev, *qnext;
+
   // wait_lock must be held when using this:
   struct proc *parent; // Parent process
 

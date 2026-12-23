@@ -178,6 +178,7 @@ clockintr()
     __atomic_add_fetch(&ticks, 1, __ATOMIC_RELAXED); // KALCHEMY[F7]
     wakeup(&ticks);
     release(&tickslock);
+    agequeues(); // KALCHEMY[F14] CPU 0 advances the shared clock.
   }
 
   // KALCHEMY[F11] Count running ticks. Keep short bursts on the chart too.

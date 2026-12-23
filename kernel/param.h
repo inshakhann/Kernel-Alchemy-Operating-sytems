@@ -17,6 +17,11 @@
 #define PRIO_MAX     9
 #define PRIO_DEFAULT 5
 
+// KALCHEMY[F14] High 0-2, medium 3-6, low 7-9.
+#define NQUEUE 3
+#define PRIO_QUEUE(p) ((p) < 3 ? 0 : (p) < 7 ? 1 : 2)
+#define AGE_TICKS 51
+
 // KALCHEMY[F7] Optional event groups. All off at boot.
 #define KLOG_LIFE    1   // process lifecycle: alloc/fork/exit/reap
 #define KLOG_SCHED   2   // every scheduler dispatch (very noisy)

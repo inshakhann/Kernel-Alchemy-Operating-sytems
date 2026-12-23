@@ -67,11 +67,14 @@ processes(void)
   move(22, 3);
   color(TEAL);
   struct procinfo *p = &procs[selected];
-  put("Base ");
+  // KALCHEMY[F14] Show the effective queue, including temporary boosts.
+  static char *queues[] = {"High", "Medium", "Low"};
+  put(queues[PRIO_QUEUE(p->priority)]);
+  put("   Base ");
   number(p->base_priority);
-  put("    Wait ");
+  put("  Wait ");
   number(p->wait_ticks);
-  put("    Switches ");
+  put("  Switches ");
   number(p->ctx_switches);
   move(22, 52);
   put(status);

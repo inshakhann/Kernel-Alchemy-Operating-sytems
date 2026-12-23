@@ -94,6 +94,9 @@ void            setkilled(struct proc*);
 struct cpu*     mycpu(void);
 struct proc*    myproc();
 void            procinit(void);
+// KALCHEMY[F14] Scheduler queues.
+void            agequeues(void);
+void            changepriority(struct proc*, int);
 void            scheduler(void) __attribute__((noreturn));
 void            sched(void);
 void            sleep_prepare(void*);

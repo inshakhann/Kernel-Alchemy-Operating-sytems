@@ -1,4 +1,4 @@
-// KALCHEMY[F7] On one CPU the child needs a boost to run.
+// KALCHEMY[F14] On one CPU the child must move from medium to high.
 #include "kernel/types.h"
 #include "user/user.h"
 #include "kernel/procinfo.h"
@@ -9,7 +9,7 @@ main(void)
   int start, status, gate[2];
   if (pipe(gate) < 0)
     exit(1);
-  setpriority(getpid(), 5);
+  setpriority(getpid(), 3);
   int pid = fork();
   if (pid < 0)
     exit(1);
@@ -18,7 +18,7 @@ main(void)
       exit(-1);
     exit(uptime() - start);
   }
-  setpriority(getpid(), 4);
+  setpriority(getpid(), 2);
   start = uptime();
   write(gate[1], &start, sizeof(start));
   while (uptime() - start < 75)
@@ -36,7 +36,7 @@ main(void)
   }
   int ok = status >= 50 && status < 75;
   printf(
-    "agingtest: priority 5 ran at +%d ticks, priority 4 busy for 75 -> %s\n",
+    "agingtest: priority 3 ran at +%d ticks, priority 2 busy for 75 -> %s\n",
     status, ok ? "PASS" : "FAIL");
   exit(!ok);
 }
