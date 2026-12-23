@@ -37,6 +37,8 @@ int klog(int);             // KALCHEMY[F4] set kernel log flags, returns old fla
 struct logentry;
 int dmesg(struct logentry *, int); // KALCHEMY[F7]
 
+int consmode(int); // KALCHEMY[F8]
+
 // ulib.c
 int stat(const char *, struct stat *);
 char *strcpy(char *, const char *);

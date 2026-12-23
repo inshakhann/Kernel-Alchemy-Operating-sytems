@@ -52,3 +52,4 @@ entry("trace");
 entry("setpriority");
 entry("klog");
 entry("dmesg"); # KALCHEMY[F7]
+entry("consmode"); # KALCHEMY[F8]

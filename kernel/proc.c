@@ -344,6 +344,8 @@ kexit(int status)
   if (p == initproc)
     panic("init exiting");
 
+  consoleexit(p->pid); // KALCHEMY[F8] Also runs after a fault or kill.
+
   // Close all open files.
   for (int fd = 0; fd < NOFILE; fd++) {
     if (p->ofile[fd]) {

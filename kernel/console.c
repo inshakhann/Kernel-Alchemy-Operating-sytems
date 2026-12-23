@@ -47,6 +47,8 @@ consputc(int c)
 struct {
   struct spinlock lock;
 
+  int mode, owner; // KALCHEMY[F8] Only the owner may change raw input.
+
   // input circular buffer
 #define INPUT_BUF_SIZE 128
   char buf[INPUT_BUF_SIZE];
@@ -97,6 +99,11 @@ consoleread(int user_dst, uint64 dst, int n)
     // wait until interrupt handler has put some
     // input into cons.buffer.
     while (cons.r == cons.w) {
+      // KALCHEMY[F8] Raw reads return as soon as any input is ready.
+      if ((cons.mode & NONBLOCK) || ((cons.mode & RAW) && n < target)) {
+        release(&cons.lock);
+        return target - n;
+      }
       if (killed(myproc())) {
         release(&cons.lock);
         return -1;
@@ -109,7 +116,7 @@ consoleread(int user_dst, uint64 dst, int n)
 
     c = cons.buf[cons.r++ % INPUT_BUF_SIZE];
 
-    if (c == C('D')) { // end-of-file
+    if (!(cons.mode & RAW) && c == C('D')) { // KALCHEMY[F8]
       if (n < target) {
         // Save ^D for next time, to make sure
         // caller gets a 0-byte result.
@@ -147,6 +154,17 @@ void
 consoleintr(int c)
 {
   acquire(&cons.lock);
+
+  // KALCHEMY[F8] Keep control characters and escapes intact.
+  if (cons.mode & RAW) {
+    if (cons.e - cons.r < INPUT_BUF_SIZE) {
+      cons.buf[cons.e++ % INPUT_BUF_SIZE] = c;
+      cons.w = cons.e;
+      wakeup(&cons.r);
+    }
+    release(&cons.lock);
+    return;
+  }
 
   switch (c) {
   case C('P'): // Print process list.
@@ -200,4 +218,36 @@ consoleinit(void)
   // to consoleread and consolewrite.
   devsw[CONSOLE].read = consoleread;
   devsw[CONSOLE].write = consolewrite;
+}
+
+// KALCHEMY[F8] Discard incomplete input when switching disciplines.
+int
+consolemode(int flags)
+{
+  int pid = myproc()->pid;
+  acquire(&cons.lock);
+  if (cons.owner && cons.owner != pid) {
+    release(&cons.lock);
+    return -1;
+  }
+  if ((flags ^ cons.mode) & RAW)
+    cons.r = cons.w = cons.e;
+  cons.mode = flags;
+  cons.owner = flags ? pid : 0;
+  wakeup(&cons.r);
+  release(&cons.lock);
+  return 0;
+}
+
+void
+consoleexit(int pid)
+{
+  acquire(&cons.lock);
+  int owner = cons.owner == pid;
+  release(&cons.lock);
+  if (owner) {
+    consolemode(0);
+    char reset[] = "\033[0m\033[?25h";
+    uartwrite(reset, sizeof(reset) - 1);
+  }
 }

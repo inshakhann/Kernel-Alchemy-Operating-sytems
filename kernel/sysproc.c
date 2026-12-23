@@ -228,3 +228,14 @@ sys_dmesg(void)
   argint(1, &n);
   return logread(addr, n);
 }
+
+// KALCHEMY[F8] Mode zero restores cooked input.
+uint64
+sys_consmode(void)
+{
+  int flags;
+  argint(0, &flags);
+  if (flags & ~(RAW | NONBLOCK))
+    return -1;
+  return consolemode(flags);
+}

@@ -102,10 +102,12 @@ $K/%.o: $K/%.S
 tags: $(OBJS)
 	etags kernel/*.S kernel/*.c
 
-ULIB = $U/ulib.o $U/usys.o $U/printf.o $U/umalloc.o
+# KALCHEMY[F8] Keep unused screen buffers out of small programs.
+ULIB = $U/ulib.o $U/usys.o $U/printf.o $U/umalloc.o $U/tui.o
+$U/tui.o: CFLAGS += -ffunction-sections -fdata-sections
 
 _%: %.o $(ULIB) $U/user.ld
-	$(LD) $(LDFLAGS) -T $U/user.ld -o $@ $< $(ULIB)
+	$(LD) $(LDFLAGS) --gc-sections -e start -T $U/user.ld -o $@ $< $(ULIB)
 	$(OBJDUMP) -S $@ > $*.asm
 	$(OBJDUMP) -t $@ | sed '1,/SYMBOL TABLE/d; s/ .* / /; /^$$/d' > $*.sym
 

@@ -20,6 +20,8 @@ void            bunpin(struct buf*);
 
 // console.c
 void            consoleinit(void);
+int             consolemode(int); // KALCHEMY[F8]
+void            consoleexit(int); // KALCHEMY[F8]
 void            consoleintr(int);
 void            consputc(int);
 
