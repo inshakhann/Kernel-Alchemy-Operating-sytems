@@ -5,6 +5,7 @@
 #include "spinlock.h"
 #include "proc.h"
 #include "syscall.h"
+#include "procinfo.h" // KALCHEMY[F7]
 #include "defs.h"
 
 // Fetch the uint64 at addr from the current process.
@@ -110,6 +111,7 @@ extern uint64 sys_trace(void);       // KALCHEMY[F2]
 extern uint64 sys_setpriority(void); // KALCHEMY[F5]
 extern uint64 sys_klog(void);        // KALCHEMY[F4]
 
+extern uint64 sys_dmesg(void); // KALCHEMY[F7]
 // An array mapping syscall numbers from syscall.h
 // to the function that handles the system call.
 static uint64 (*syscalls[])(void) = {
@@ -142,6 +144,7 @@ static uint64 (*syscalls[])(void) = {
   [SYS_trace]       = sys_trace,        // KALCHEMY[F2]
   [SYS_setpriority] = sys_setpriority,  // KALCHEMY[F5]
   [SYS_klog]        = sys_klog,         // KALCHEMY[F4]
+  [SYS_dmesg] = sys_dmesg, // KALCHEMY[F7]
   // clang-format on
 };
 
@@ -155,6 +158,7 @@ static char *syscall_names[] = {
   [SYS_close] = "close", [SYS_sync] = "sync", [SYS_hello] = "hello", [SYS_getprocs] = "getprocs",
   [SYS_getprocinfo] = "getprocinfo", [SYS_trace] = "trace", [SYS_setpriority] = "setpriority",
   [SYS_klog] = "klog",
+  [SYS_dmesg] = "dmesg", // KALCHEMY[F7]
 };
 
 void
@@ -169,11 +173,12 @@ syscall(void)
     // and store its return value in p->trapframe->a0
     p->syscall_count++;                 // KALCHEMY[F3] per-process syscall counter
     p->trapframe->a0 = syscalls[num]();
-    // KALCHEMY[F2] syscall trace: print "pid: syscall name -> return value" if this call's bit is set
-    if (p->tracemask & (1 << num))
-      printk("[TRACE] pid=%d %s -> %d\n", p->pid, syscall_names[num], (int)p->trapframe->a0);
+    // KALCHEMY[F7] A 64-bit mask also covers syscall 32.
+    if (p->tracemask & (1UL << num))
+      event(LOG_TRACE, p->pid, "[TRACE] pid=%d %s -> %d",
+            p->pid, syscall_names[num], (int)p->trapframe->a0);
   } else {
-    printk("%d %s: unknown sys call %d\n", p->pid, p->name, num);
+    event(0, 0, "%d %s: unknown sys call %d", p->pid, p->name, num); // KALCHEMY[F7]
     p->trapframe->a0 = -1;
   }
 }

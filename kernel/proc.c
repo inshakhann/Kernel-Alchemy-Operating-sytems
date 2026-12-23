@@ -6,11 +6,6 @@
 #include "proc.h"
 #include "defs.h"
 
-// KALCHEMY[F4] kernel log switch (bit flags KLOG_* in param.h). Default: lifecycle messages only.
-// Change at runtime with the klog() syscall / "klog" user command.
-int klog_flags = KLOG_LIFE;
-#define KLOG(bit, ...) do { if (klog_flags & (bit)) printk(__VA_ARGS__); } while (0)
-
 struct cpu cpus[NCPU];
 
 struct proc proc[NPROC];
@@ -130,9 +125,9 @@ found:
   p->pid = allocpid();
   p->syscall_count = 0;          // KALCHEMY[F3]
   p->tracemask = 0;              // KALCHEMY[F2] tracing off by default
-  p->priority = PRIO_DEFAULT;    // KALCHEMY[F5]
+  p->priority = p->base_priority = PRIO_DEFAULT; // KALCHEMY[F7]
   p->state = USED;
-  KLOG(KLOG_LIFE, "[PROC] pid=%d UNUSED -> USED (allocproc)\n", p->pid);   // KALCHEMY[F4]
+  event(KLOG_LIFE, p->pid, "[PROC] pid=%d UNUSED -> USED (allocproc)", p->pid); // KALCHEMY[F7]
 
   // Allocate a trapframe page.
   if ((p->trapframe = (struct trapframe *)kalloc()) == 0) {
@@ -234,6 +229,7 @@ userinit(void)
 
   p->cwd = namei("/");
 
+  p->ready_since = nowticks(); // KALCHEMY[F7]
   p->state = RUNNABLE;
 
   release(&p->lock);
@@ -271,6 +267,11 @@ kfork(void)
   struct proc *np;
   struct proc *p = myproc();
 
+  // KALCHEMY[F7] Inherit the base, never a temporary boost.
+  acquire(&p->lock);
+  int base = p->base_priority;
+  release(&p->lock);
+
   // Allocate process.
   if ((np = allocproc()) == 0) {
     return -1;
@@ -298,7 +299,7 @@ kfork(void)
 
   safestrcpy(np->name, p->name, sizeof(p->name));
   np->tracemask = p->tracemask;   // KALCHEMY[F2] child inherits trace mask
-  np->priority = p->priority;     // KALCHEMY[F5] child inherits priority
+  np->priority = np->base_priority = base; // KALCHEMY[F7]
 
   pid = np->pid;
 
@@ -309,8 +310,9 @@ kfork(void)
   release(&wait_lock);
 
   acquire(&np->lock);
+  np->ready_since = nowticks(); // KALCHEMY[F7]
   np->state = RUNNABLE;
-  KLOG(KLOG_LIFE, "[PROC] pid=%d USED -> RUNNABLE (forked by pid=%d, prio=%d)\n", pid, p->pid, np->priority); // KALCHEMY[F4]
+  event(KLOG_LIFE, pid, "[PROC] pid=%d USED -> RUNNABLE (forked by pid=%d, prio=%d)", pid, p->pid, np->priority); // KALCHEMY[F7]
   release(&np->lock);
 
   return pid;
@@ -368,7 +370,7 @@ kexit(int status)
 
   p->xstate = status;
   p->state = ZOMBIE;
-  KLOG(KLOG_LIFE, "[PROC] pid=%d (%s) RUNNING -> ZOMBIE status=%d syscalls=%d\n", p->pid, p->name, status, p->syscall_count); // KALCHEMY[F4]
+  event(KLOG_LIFE, p->pid, "[PROC] pid=%d (%s) RUNNING -> ZOMBIE status=%d syscalls=%d", p->pid, p->name, status, p->syscall_count); // KALCHEMY[F7]
 
   release(&wait_lock);
 
@@ -408,7 +410,7 @@ kwait(uint64 addr)
             return -1;
           }
           pp->parent = 0;
-          KLOG(KLOG_LIFE, "[PROC] pid=%d ZOMBIE -> UNUSED (reaped by parent pid=%d)\n", pid, p->pid); // KALCHEMY[F4]
+          event(KLOG_LIFE, pid, "[PROC] pid=%d ZOMBIE -> UNUSED (reaped by parent pid=%d)", pid, p->pid); // KALCHEMY[F7]
           freeproc(pp);
           release(&pp->lock);
           release(&wait_lock);
@@ -456,13 +458,16 @@ scheduler(void)
     intr_on();
     intr_off();
 
-    // KALCHEMY[F5] MODIFIED SCHEDULER: strict priority scheduling (was plain round-robin).
-    // Pass 1: find the best (numerically lowest) priority among RUNNABLE processes.
+    // KALCHEMY[F7] Boost once per 51 full ticks spent ready.
     int best = PRIO_MAX + 1;
     for (p = proc; p < &proc[NPROC]; p++) {
       acquire(&p->lock);
-      if (p->state == RUNNABLE && p->priority < best)
-        best = p->priority;
+      if (p->state == RUNNABLE) {
+        uint boost = (nowticks() - p->ready_since) / 51;
+        p->priority = boost >= p->base_priority ? 0 : p->base_priority - boost;
+        if (p->priority < best)
+          best = p->priority;
+      }
       release(&p->lock);
     }
 
@@ -478,8 +483,8 @@ scheduler(void)
           // to release its lock and then reacquire it
           // before jumping back to us.
           p->state = RUNNING;
-          KLOG(KLOG_SCHED, "[SCHED] cpu=%d dispatch pid=%d name=%s prio=%d\n",
-               cpuid(), p->pid, p->name, p->priority);   // KALCHEMY[F4]
+          event(KLOG_SCHED, p->pid, "[SCHED] cpu=%d dispatch pid=%d name=%s prio=%d",
+               cpuid(), p->pid, p->name, p->priority); // KALCHEMY[F7]
           c->proc = p;
           swtch(&c->context, &p->context);
 
@@ -488,6 +493,7 @@ scheduler(void)
 
           // Process is done running for now.
           // It should have changed its p->state before coming back.
+          p->priority = p->base_priority; // KALCHEMY[F7] Reset after running.
           c->proc = 0;
           found = 1;
           start = (int)(p - proc + 1) % NPROC;
@@ -537,8 +543,9 @@ yield(void)
 {
   struct proc *p = myproc();
   acquire(&p->lock);
+  p->ready_since = nowticks(); // KALCHEMY[F7]
   p->state = RUNNABLE;
-  KLOG(KLOG_STATE, "[PROC] pid=%d RUNNING -> RUNNABLE (yield)\n", p->pid);   // KALCHEMY[F4]
+  event(KLOG_STATE, p->pid, "[PROC] pid=%d RUNNING -> RUNNABLE (yield)", p->pid); // KALCHEMY[F7]
   sched();
   release(&p->lock);
 }
@@ -602,7 +609,7 @@ sleep(void)
   acquire(&p->lock);
   if (p->chan != 0) {
     p->state = SLEEPING;
-    KLOG(KLOG_STATE, "[PROC] pid=%d RUNNING -> SLEEPING\n", p->pid);   // KALCHEMY[F4]
+    event(KLOG_STATE, p->pid, "[PROC] pid=%d RUNNING -> SLEEPING", p->pid); // KALCHEMY[F7]
     sched();
   }
   release(&p->lock);
@@ -624,8 +631,9 @@ wakeup(void *chan)
       // If this waiting process has gotten so far as to actually
       // go to sleep, also set it back to RUNNING.
       if (p->state == SLEEPING) {
+        p->ready_since = nowticks(); // KALCHEMY[F7]
         p->state = RUNNABLE;
-        KLOG(KLOG_STATE, "[PROC] pid=%d SLEEPING -> RUNNABLE (wakeup)\n", p->pid);  // KALCHEMY[F4]
+        event(KLOG_STATE, p->pid, "[PROC] pid=%d SLEEPING -> RUNNABLE (wakeup)", p->pid); // KALCHEMY[F7]
       }
     }
     release(&p->lock);
@@ -640,7 +648,7 @@ kkill(int pid)
 {
   struct proc *p;
 
-  if (pid == 0)
+  if (pid <= 1) // KALCHEMY[F7] Never kill init.
     return -1;
 
   for (p = proc; p < &proc[NPROC]; p++) {
@@ -649,6 +657,7 @@ kkill(int pid)
       p->killed = 1;
       if (p->state == SLEEPING) {
         // Wake process from sleep().
+        p->ready_since = nowticks(); // KALCHEMY[F7]
         p->state = RUNNABLE;
       }
       release(&p->lock);
@@ -727,7 +736,7 @@ procdump(void)
   struct proc *p;
   char *state;
 
-  printk("\n");
+  // KALCHEMY[F7] Ctrl-P records a snapshot.
   for (p = proc; p < &proc[NPROC]; p++) {
     if (p->state == UNUSED)
       continue;
@@ -735,7 +744,6 @@ procdump(void)
       state = states[p->state];
     else
       state = "???";
-    printk("%d %s %s", p->pid, state, p->name);
-    printk("\n");
+    event(0, p->pid, "%d %s %s", p->pid, state, p->name);
   }
 }

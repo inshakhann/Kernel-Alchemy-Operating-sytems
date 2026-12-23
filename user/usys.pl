@@ -51,3 +51,4 @@ entry("getprocinfo");
 entry("trace");
 entry("setpriority");
 entry("klog");
+entry("dmesg"); # KALCHEMY[F7]

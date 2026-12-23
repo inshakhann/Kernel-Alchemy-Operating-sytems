@@ -30,9 +30,12 @@ int hello(void);
 int getprocs(void);
 struct procinfo;
 int getprocinfo(struct procinfo*, int);
-int trace(int);            // KALCHEMY[F2] set syscall trace mask
+int trace(uint64); // KALCHEMY[F7] Include syscall 32.
 int setpriority(int, int); // KALCHEMY[F5] setpriority(pid, 0..9)
 int klog(int);             // KALCHEMY[F4] set kernel log flags, returns old flags
+
+struct logentry;
+int dmesg(struct logentry *, int); // KALCHEMY[F7]
 
 // ulib.c
 int stat(const char *, struct stat *);

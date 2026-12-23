@@ -73,8 +73,8 @@ usertrap(void)
                      (r_scause() == 13) ? 1 : 0) != 0) {
     // page fault on lazily-allocated page
   } else {
-    printk("usertrap(): unexpected scause 0x%lx pid=%d\n", r_scause(), p->pid);
-    printk("            sepc=0x%lx stval=0x%lx\n", r_sepc(), r_stval());
+    event(0, 0, "usertrap(): unexpected scause 0x%lx pid=%d", r_scause(), p->pid); // KALCHEMY[F7]
+    event(0, 0, "            sepc=0x%lx stval=0x%lx", r_sepc(), r_stval()); // KALCHEMY[F7]
     setkilled(p);
   }
 
@@ -148,8 +148,8 @@ kerneltrap()
 
   if ((which_dev = devintr()) == 0) {
     // interrupt or trap from an unknown source
-    printk("scause=0x%lx sepc=0x%lx stval=0x%lx\n", scause, r_sepc(),
-           r_stval());
+    event(0, 0, "scause=0x%lx sepc=0x%lx stval=0x%lx", scause, r_sepc(),
+           r_stval()); // KALCHEMY[F7]
     panic("kerneltrap");
   }
 
@@ -168,7 +168,7 @@ clockintr()
 {
   if (cpuid() == 0) {
     acquire(&tickslock);
-    ticks++;
+    __atomic_add_fetch(&ticks, 1, __ATOMIC_RELAXED); // KALCHEMY[F7]
     wakeup(&ticks);
     release(&tickslock);
   }
@@ -200,7 +200,7 @@ devintr()
     } else if (irq == VIRTIO0_IRQ) {
       virtio_disk_intr();
     } else if (irq) {
-      printk("unexpected interrupt irq=%d\n", irq);
+      event(0, 0, "unexpected interrupt irq=%d", irq); // KALCHEMY[F7]
     }
 
     // the PLIC allows each device to raise at most one
@@ -217,4 +217,11 @@ devintr()
   } else {
     return 0;
   }
+}
+
+// KALCHEMY[F7] Avoid taking tickslock while holding a process lock.
+uint
+nowticks(void)
+{
+  return __atomic_load_n(&ticks, __ATOMIC_RELAXED);
 }

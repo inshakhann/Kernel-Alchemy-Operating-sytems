@@ -100,7 +100,11 @@ void            userinit(void);
 int             kwait(uint64);
 void            wakeup(void*);
 void            yield(void);
-extern int      klog_flags;   // KALCHEMY[F4] see KLOG_* in param.h
+// KALCHEMY[F7] Diagnostics stay in memory.
+int             logflags(int);
+void            event(int, int, char*, ...) __attribute__((format(printf, 3, 4)));
+int             logread(uint64, int);
+uint            nowticks(void);
 int             either_copyout(int user_dst, uint64 dst, void *src, uint64 len);
 int             either_copyin(void *dst, int user_src, uint64 src, uint64 len);
 void            procdump(void);

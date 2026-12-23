@@ -1,26 +1,34 @@
-// KALCHEMY[F6] TEST for trace(): expect [TRACE] lines for getpid and uptime, none for other calls,
-// and the same lines for the forked child (mask inherited).
+// KALCHEMY[F7] Count only events from this test and its child.
 #include "kernel/types.h"
-#include "user/user.h"
 #include "kernel/syscall.h"
+#include "kernel/procinfo.h"
+#include "user/user.h"
+
+static struct logentry records[LOG_CAP];
 
 int
 main(void)
 {
+  int parent = getpid(), a = 0, b = 0;
   int r = trace((1 << SYS_getpid) | (1 << SYS_uptime));
-  printf("trace() returned %d (expect 0)\n", r);
-  printf("--- parent calls getpid, uptime (expect 2 [TRACE] lines) ---\n");
   getpid();
   uptime();
-  if (fork() == 0) {
-    printf("--- child calls getpid (expect 1 [TRACE] line, inherited mask) ---\n");
+  int child = fork();
+  if (child == 0) {
     getpid();
     exit(0);
   }
   wait(0);
   trace(0);
-  printf("--- tracing off: getpid must print nothing ---\n");
   getpid();
-  printf(r == 0 ? "tracetest: PASS\n" : "tracetest: FAIL\n");
-  exit(r != 0);
+  int n = dmesg(records, LOG_CAP);
+  for (int i = 0; i < n; i++) {
+    if (records[i].kind == LOG_TRACE) {
+      a += records[i].pid == parent;
+      b += records[i].pid == child;
+    }
+  }
+  int ok = r == 0 && a == 2 && b == 1;
+  printf("tracetest: parent=%d child=%d -> %s\n", a, b, ok ? "PASS" : "FAIL");
+  exit(!ok);
 }

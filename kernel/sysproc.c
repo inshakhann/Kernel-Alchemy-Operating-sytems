@@ -113,11 +113,11 @@ sys_uptime(void)
 }
 
 // ===== KALCHEMY[F1] custom syscalls =====
-// KALCHEMY[F1] syscall #1 (simple): prints from the kernel and returns 42.
+// KALCHEMY[F1] Return 42.
 uint64
 sys_hello(void)
 {
-  printk("Hello from xv6 kernel!\n");
+  // KALCHEMY[F7] Keep the result silent.
   return 42;
 }
 
@@ -179,8 +179,8 @@ sys_getprocinfo(void)
 uint64
 sys_trace(void)
 {
-  int mask;
-  argint(0, &mask);
+  uint64 mask; // KALCHEMY[F7]
+  argaddr(0, &mask);
   myproc()->tracemask = mask;
   return 0;
 }
@@ -198,7 +198,8 @@ sys_setpriority(void)
   for (p = proc; p < &proc[NPROC]; p++) {
     acquire(&p->lock);
     if (p->pid == pid && p->state != UNUSED) {
-      p->priority = prio;
+      p->priority = p->base_priority = prio; // KALCHEMY[F7]
+      p->ready_since = nowticks();
       release(&p->lock);
       return 0;
     }
@@ -207,13 +208,23 @@ sys_setpriority(void)
   return -1;
 }
 
-// KALCHEMY[F4] klog(flags): set which kernel log messages are printed; returns the old flags.
+// KALCHEMY[F7] Select event groups and read the newest records.
 uint64
 sys_klog(void)
 {
-  int flags, old;
+  int flags;
   argint(0, &flags);
-  old = klog_flags;
-  klog_flags = flags;
-  return old;
+  if (flags & ~(KLOG_LIFE | KLOG_SCHED | KLOG_STATE))
+    return -1;
+  return logflags(flags);
+}
+
+uint64
+sys_dmesg(void)
+{
+  uint64 addr;
+  int n;
+  argaddr(0, &addr);
+  argint(1, &n);
+  return logread(addr, n);
 }

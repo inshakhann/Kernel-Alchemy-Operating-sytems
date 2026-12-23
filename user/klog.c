@@ -10,6 +10,10 @@ main(int argc, char *argv[])
     exit(1);
   }
   int old = klog(atoi(argv[1]));
+  if (old < 0) { // KALCHEMY[F7]
+    fprintf(2, "klog: expected flags 0..7\n");
+    exit(1);
+  }
   printf("klog: flags %d -> %d\n", old, atoi(argv[1]));
   exit(0);
 }

@@ -32,3 +32,4 @@
 #define SYS_setpriority 27
 // KALCHEMY[F4] runtime switch for lifecycle/scheduler logging: klog(flags)
 #define SYS_klog        28
+#define SYS_dmesg 30 // KALCHEMY[F7]

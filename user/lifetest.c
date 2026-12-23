@@ -1,6 +1,7 @@
-// KALCHEMY[F6] TEST for process lifecycle logging: turns on lifecycle + state logs, forks 3 children
-// (one exits normally, one sleeps, one is killed), reaps them, restores log flags.
-// Expect [PROC] lines: USED, RUNNABLE (forked), SLEEPING, ZOMBIE, UNUSED (reaped).
+// KALCHEMY[F7] Check lifecycle records after reaping the children.
+#include "kernel/param.h"
+#include "kernel/procinfo.h"
+static struct logentry records[LOG_CAP];
 #include "kernel/types.h"
 #include "user/user.h"
 
@@ -8,7 +9,6 @@ int
 main(void)
 {
   int old = klog(1 | 4);
-  printf("lifetest: logging ON (old flags %d)\n", old);
   int a = fork();
   if (a == 0)
     exit(7);
@@ -33,7 +33,11 @@ main(void)
       status7 = 1;
   }
   klog(old);
-  int ok = (reaped == 3) && status7;
+  int n = dmesg(records, LOG_CAP), life = 0;
+  for (int i = 0; i < n; i++)
+    if (records[i].kind == KLOG_LIFE && records[i].pid == a)
+      life++;
+  int ok = reaped == 3 && status7 && life == 4;
   printf("lifetest: reaped=%d status_ok=%d -> %s\n", reaped, status7, ok ? "PASS" : "FAIL");
   exit(!ok);
 }

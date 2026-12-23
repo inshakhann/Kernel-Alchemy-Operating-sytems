@@ -130,7 +130,11 @@ mkfs/mkfs: mkfs/mkfs.c $K/fs.h $K/param.h
 # http://www.gnu.org/software/make/manual/html_node/Chained-Rules.html
 .PRECIOUS: %.o
 
+# KALCHEMY[F7] dmesg
+# KALCHEMY[F7] agingtest
 UPROGS=\
+	$U/_agingtest\
+	$U/_dmesg\
 	$U/_cat\
 	$U/_echo\
 	$U/_forktest\

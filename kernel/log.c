@@ -71,7 +71,7 @@ install_trans(int recovering)
 
   for (tail = 0; tail < log.lh.n; tail++) {
     if (recovering) {
-      printk("recovering tail %d dst %d\n", tail, log.lh.block[tail]);
+      event(0, 0, "recovering tail %d dst %d", tail, log.lh.block[tail]); // KALCHEMY[F7]
     }
     struct buf *lbuf = bread(log.dev, log.start + tail + 1); // read log block
     struct buf *dbuf = bread(log.dev, log.lh.block[tail]);   // read dst

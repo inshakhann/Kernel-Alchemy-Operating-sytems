@@ -13,9 +13,7 @@ main()
   if (cpuid() == 0) {
     consoleinit();
     printkinit();
-    printk("\n");
-    printk("xv6 kernel is booting\n");
-    printk("\n");
+    // KALCHEMY[F7] Boot silently on every hart.
     kinit();            // physical page allocator
     kvminit();          // create kernel page table
     kvminithart();      // turn on paging
@@ -35,7 +33,6 @@ main()
     while (__atomic_load_n(&started, __ATOMIC_ACQUIRE) == 0)
       ;
 
-    printk("hart %d starting\n", cpuid());
     kvminithart();  // turn on paging
     trapinithart(); // install kernel trap vector
     plicinithart(); // ask PLIC for device interrupts

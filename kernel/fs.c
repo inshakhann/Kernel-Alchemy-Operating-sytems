@@ -85,7 +85,7 @@ balloc(uint dev)
     }
     brelse(bp);
   }
-  printk("balloc: out of blocks\n");
+  event(0, 0, "balloc: out of blocks"); // KALCHEMY[F7]
   return 0;
 }
 
@@ -216,7 +216,7 @@ ialloc(uint dev, short type)
     }
     brelse(bp);
   }
-  printk("ialloc: no inodes\n");
+  event(0, 0, "ialloc: no inodes"); // KALCHEMY[F7]
   return 0;
 }
 
@@ -393,7 +393,7 @@ ireclaim(int dev)
     struct buf *bp = bread(dev, IBLOCK(inum, sb));
     struct dinode *dip = (struct dinode *)bp->data + inum % IPB;
     if (dip->type != 0 && dip->nlink == 0) { // is an orphaned inode
-      printk("ireclaim: orphaned inode %d\n", inum);
+      event(0, 0, "ireclaim: orphaned inode %d", inum); // KALCHEMY[F7]
       ip = iget(dev, inum);
     }
     brelse(bp);

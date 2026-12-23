@@ -9,7 +9,14 @@ main(int argc, char *argv[])
     fprintf(2, "usage: trace mask command [args]\n");
     exit(1);
   }
-  if (trace(atoi(argv[1])) < 0) {
+  // KALCHEMY[F7] Parse all 33 mask bits.
+  uint64 mask = 0;
+  for (char *s = argv[1]; *s; s++) {
+    if (*s < '0' || *s > '9' || mask > (1UL << 32))
+      exit(1);
+    mask = mask * 10 + *s - '0';
+  }
+  if (mask >= (1UL << 33) || trace(mask) < 0) {
     fprintf(2, "trace: failed\n");
     exit(1);
   }

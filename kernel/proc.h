@@ -90,7 +90,9 @@ struct proc {
   int pid;              // Process ID
   // KALCHEMY[F3] extra per-process fields added to struct proc:
   int syscall_count;   // number of syscalls this process has made (counted in syscall())
-  int tracemask;       // KALCHEMY[F2] bit n set => print syscall number n (inherited by fork)
+  uint64 tracemask; // KALCHEMY[F7] Bit n records syscall n.
+  int base_priority;
+  uint ready_since;
   int priority;        // KALCHEMY[F5] 0 (best) .. 9 (worst); default PRIO_DEFAULT; inherited by fork
 
   // wait_lock must be held when using this:

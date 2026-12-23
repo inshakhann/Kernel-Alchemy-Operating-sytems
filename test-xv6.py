@@ -152,7 +152,10 @@ def recover_log():
     q = QEMU()
     time.sleep(2)
     q.read()
-    ok = q.match('^recovering', exit=False)
+    q.cmd('dmesg\n')  # KALCHEMY[F7] Recovery is silent.
+    time.sleep(1)
+    q.read()
+    ok = q.match('.*recovering tail', exit=False)
     if ok:
         q.cmd("ls\n")
         q.monitor('f5', timeout=30)
@@ -175,7 +178,8 @@ def dorphan():
 
 def recover_orphan():
     q = QEMU()
-    q.monitor('^ireclaim', timeout=30)
+    q.cmd('dmesg\n')  # KALCHEMY[F7]
+    q.monitor('.*ireclaim: orphaned', timeout=30)
     q.stop()
 
 def test_log():
