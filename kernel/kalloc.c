@@ -67,8 +67,9 @@ kfree(void *pa)
 // Allocate one 4096-byte page of physical memory.
 // Returns a pointer that the kernel can use.
 // Returns 0 if the memory cannot be allocated.
-void *
-kalloc(void)
+// KALCHEMY[F15] Initialize each allocated page in one pass.
+static void *
+allocpage(int fill)
 {
   struct run *r;
 
@@ -81,8 +82,21 @@ kalloc(void)
   release(&kmem.lock);
 
   if (r)
-    memset((char *)r, 5, PGSIZE); // fill with junk
+    memset((char *)r, fill, PGSIZE);
   return (void *)r;
+}
+
+// KALCHEMY[F15] Keep the debug pattern for ordinary kernel allocations.
+void *
+kalloc(void)
+{
+  return allocpage(5);
+}
+
+void *
+kalloczero(void)
+{
+  return allocpage(0);
 }
 
 // KALCHEMY[F10] Avoid walking the free list on each refresh.

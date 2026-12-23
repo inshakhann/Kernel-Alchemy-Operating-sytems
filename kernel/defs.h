@@ -60,6 +60,7 @@ void            ireclaim(int);
 
 // kalloc.c
 void*           kalloc(void);
+void*           kalloczero(void); // KALCHEMY[F15]
 void            kfree(void *);
 void            kinit(void);
 

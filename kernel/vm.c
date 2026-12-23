@@ -23,8 +23,9 @@ kvmmake(void)
 {
   pagetable_t kpgtbl;
 
-  kpgtbl = (pagetable_t)kalloc();
-  memset(kpgtbl, 0, PGSIZE);
+  kpgtbl = (pagetable_t)kalloczero(); // KALCHEMY[F15]
+  if (!kpgtbl)
+    panic("kvmmake");
 
   // uart registers
   kvmmap(kpgtbl, UART0, UART0, PGSIZE, PTE_R | PTE_W);
@@ -106,9 +107,8 @@ walk(pagetable_t pagetable, uint64 va, int alloc)
     if (*pte & PTE_V) {
       pagetable = (pagetable_t)PTE2PA(*pte);
     } else {
-      if (!alloc || (pagetable = (pde_t *)kalloc()) == 0)
+      if (!alloc || (pagetable = (pde_t *)kalloczero()) == 0) // KALCHEMY[F15]
         return 0;
-      memset(pagetable, 0, PGSIZE);
       *pte = PA2PTE(pagetable) | PTE_V;
     }
   }
@@ -179,12 +179,7 @@ mappages(pagetable_t pagetable, uint64 va, uint64 size, uint64 pa, int perm)
 pagetable_t
 uvmcreate()
 {
-  pagetable_t pagetable;
-  pagetable = (pagetable_t)kalloc();
-  if (pagetable == 0)
-    return 0;
-  memset(pagetable, 0, PGSIZE);
-  return pagetable;
+  return (pagetable_t)kalloczero(); // KALCHEMY[F15]
 }
 
 // Remove npages of mappings starting from va. va must be
@@ -225,12 +220,11 @@ uvmalloc(pagetable_t pagetable, uint64 oldsz, uint64 newsz, int xperm)
 
   oldsz = PGROUNDUP(oldsz);
   for (a = oldsz; a < newsz; a += PGSIZE) {
-    mem = kalloc();
+    mem = kalloczero(); // KALCHEMY[F15] Eager allocation.
     if (mem == 0) {
       uvmdealloc(pagetable, a, oldsz);
       return 0;
     }
-    memset(mem, 0, PGSIZE);
     if (mappages(pagetable, a, PGSIZE, (uint64)mem, PTE_R | PTE_U | xperm) !=
         0) {
       kfree(mem);
@@ -466,10 +460,9 @@ vmfault(pagetable_t pagetable, uint64 psz, uint64 va, int read)
   if (ismapped(pagetable, va)) {
     return 0;
   }
-  mem = (uint64)kalloc();
+  mem = (uint64)kalloczero(); // KALCHEMY[F15] Lazy allocation.
   if (mem == 0)
     return 0;
-  memset((void *)mem, 0, PGSIZE);
   if (mappages(pagetable, va, PGSIZE, mem, PTE_W | PTE_U | PTE_R) != 0) {
     kfree((void *)mem);
     return 0;

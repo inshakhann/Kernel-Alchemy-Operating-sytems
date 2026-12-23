@@ -142,7 +142,7 @@ static struct {
   char *args[4];
 } programs[] = {
   {"hellotest", "Check hello and process information", {"hellotest"}},
-  {"procstest", "Count processes across fork and wait", {"procstest"}},
+  {"procstest", "Check fork, wait and heap page release", {"procstest"}}, // KALCHEMY[F15]
   {"lifetest", "Check lifecycle records in the log", {"lifetest"}},
   {"schedtest", "Check priority order on one CPU", {"schedtest"}},
   {"agingtest", "Watch a waiting child run on one CPU", {"agingtest"}},

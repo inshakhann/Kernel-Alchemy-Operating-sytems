@@ -121,6 +121,19 @@ moves a waiting process to the tail of its new queue.
 - On multiple CPUs, `schedtest` checks that all three children finish and
   `agingtest` reports the observed delay without asserting a wait time.
 
+<!-- KALCHEMY[F15] Process memory allocation -->
+
+Run `procstest` to measure heap growth. The allocator now grows in 4 KiB
+pages. Previously its minimum was 4096 headers, or 64 KiB. Free blocks
+merge with their neighbours. Allocating from the low end leaves spare
+space next to future pages. Whole free pages at the top of the heap
+go back to the kernel. Gaps below live allocations stay available for
+reuse. The test keeps one small allocation live while releasing a larger
+one, then checks that the heap returns to its starting size.
+
+The kernel zeroes new user pages and page tables in a single pass.
+Other kernel allocations keep the original debug fill pattern.
+
 Logging starts disabled. Try the following in Shell.
 
 ```text
