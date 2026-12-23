@@ -46,9 +46,22 @@ class QEMU(object):
         self.outbytes = bytearray()
         self.reported = 0
         # KALCHEMY[F9] Wait for the menu before sending shell input.
-        self.monitor(".*ALCHEMY xv6", timeout=60)
+        self.wait_for_menu("1-6 jump")
         self.cmd("6")
-        self.monitor(r".*\$ ", timeout=30)
+        self.wait_for_menu("$ ")
+        self.outbytes.clear()
+        self.output = ""
+
+    def wait_for_menu(self, marker):
+        deadline = time.time() + 60
+        while time.time() < deadline:
+            self.read()
+            if marker in self.output:
+                return
+            if self.proc.poll() is not None:
+                break
+            time.sleep(0.05)
+        self.error(marker)
 
     def reset_fs(self):
         try:
@@ -87,7 +100,14 @@ class QEMU(object):
         os.kill(kids[0], signal.SIGKILL)
 
     def stop(self):
-        self.proc.terminate()
+        # KALCHEMY[F9] Let QEMU release the image before the next test.
+        if self.proc.poll() is None:
+            try:
+                self.cmd(b"\x01x")
+                self.proc.wait(timeout=5)
+            except (BrokenPipeError, subprocess.TimeoutExpired):
+                self.proc.terminate()
+
 
     def read(self):
         while True:

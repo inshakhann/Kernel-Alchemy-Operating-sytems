@@ -26,13 +26,13 @@
 #define SYS_hello       23
 #define SYS_getprocs    24
 #define SYS_getprocinfo 25
-// KALCHEMY[F2] syscall tracing: trace(mask) turns on per-syscall printing for this process + its children
+// KALCHEMY[F7] Record selected calls for this process and its children.
 #define SYS_trace       26
 // KALCHEMY[F5] scheduler support: setpriority(pid, prio)
 #define SYS_setpriority 27
 // KALCHEMY[F4] runtime switch for lifecycle/scheduler logging: klog(flags)
 #define SYS_klog        28
-#define SYS_dmesg 30 // KALCHEMY[F7]
-#define SYS_consmode 29 // KALCHEMY[F8]
-#define SYS_meminfo 31 // KALCHEMY[F10]
-#define SYS_getsched 32 // KALCHEMY[F11]
+#define SYS_consmode    29 // KALCHEMY[F8]
+#define SYS_dmesg       30 // KALCHEMY[F7]
+#define SYS_meminfo     31 // KALCHEMY[F10]
+#define SYS_getsched    32 // KALCHEMY[F11]

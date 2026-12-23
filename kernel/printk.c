@@ -217,6 +217,8 @@ logread(uint64 addr, int n)
   acquire(&eventlock);
   if (n > count)
     n = count;
+  if (n * sizeof(events[0]) > p->sz - addr)
+    n = -1;
   for (int i = 0; i < n; i++) {
     int slot = (next + LOG_CAP - n + i) % LOG_CAP;
     if (copyout(p->pagetable, p->sz, addr, (char *)&events[slot],

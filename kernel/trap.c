@@ -260,6 +260,8 @@ schedread(uint64 addr, int n)
   acquire(&samplelock);
   if (n > count)
     n = count;
+  if (n * sizeof(history[0]) > p->sz - addr)
+    n = -1;
   for (int i = 0; i < n; i++) {
     int slot = (head + SAMPLE_CAP - n + i) % SAMPLE_CAP;
     if (copyout(p->pagetable, p->sz, addr, (char *)&history[slot],

@@ -6,11 +6,11 @@
 #include "user/user.h"
 #include "user/tui.h"
 
-#define LINES 1000
-#define COLS 200
-#define LIMIT (32 * 1024)
+#define LINES  1000
+#define COLS   200
+#define LIMIT  (32 * 1024)
 #define HEIGHT 19
-#define WIDTH 69
+#define WIDTH  69
 
 static char *line[LINES], *path;
 static char data[LIMIT + 1];
@@ -178,12 +178,24 @@ static void
 navigate(int k)
 {
   switch (k) {
-  case UP: row--; break;
-  case DOWN: row++; break;
-  case PGUP: row -= HEIGHT; break;
-  case PGDN: row += HEIGHT; break;
-  case HOME: col = 0; break;
-  case END: col = strlen(line[row]); break;
+  case UP:
+    row--;
+    break;
+  case DOWN:
+    row++;
+    break;
+  case PGUP:
+    row -= HEIGHT;
+    break;
+  case PGDN:
+    row += HEIGHT;
+    break;
+  case HOME:
+    col = 0;
+    break;
+  case END:
+    col = strlen(line[row]);
+    break;
   case LEFT:
     if (col)
       col--;
@@ -241,7 +253,7 @@ draw(void)
   put(":");
   number(col + 1);
   move(23, 3);
-  color(dirty || strcmp(message, "Saved") ? GOLD : OK);
+  color(strcmp(message, "Saved") ? GOLD : OK);
   put(message);
   hints("Ctrl-S save  Ctrl-Q quit  Home/End line  PgUp/PgDn page");
   move(3 + row - top, 10 + col - left);
@@ -253,15 +265,20 @@ static void
 edit(void)
 {
   int warn = 0;
+  // KALCHEMY[F12] Drain bursts of typing before the next redraw.
+  int k = -1;
   for (;;) {
-    draw();
-    int k = getkey_timeout(10);
-    if (k < 0)
-      continue;
+    if (k < 0) {
+      draw();
+      k = getkey_timeout(10);
+      if (k < 0)
+        continue;
+    }
     if (k == CTRL_Q) {
       if (!dirty || warn)
         return;
       warn = 1;
+      k = -1;
       message = "Unsaved changes. Press Ctrl-Q again to discard";
       continue;
     }
@@ -275,6 +292,7 @@ edit(void)
       insert(k);
     else
       navigate(k);
+    k = k == CTRL_S ? -1 : getkey_timeout(0);
   }
 }
 
@@ -285,7 +303,7 @@ main(int argc, char **argv)
   if (tui_start() < 0)
     exit(1);
   int failed = 0;
-  path = argv[1];
+  path = argc > 1 ? argv[1] : 0;
   if (!path) {
     title("Editor");
     hints("Enter open or create  Esc cancel");

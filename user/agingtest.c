@@ -1,6 +1,7 @@
 // KALCHEMY[F7] On one CPU the child needs a boost to run.
 #include "kernel/types.h"
 #include "user/user.h"
+#include "kernel/procinfo.h"
 
 int
 main(void)
@@ -24,8 +25,18 @@ main(void)
     ;
   if (wait(&status) != pid)
     exit(1);
+  // With spare CPUs this is a load demo, without a wait guarantee.
+  struct meminfo info;
+  if (meminfo(&info) < 0)
+    exit(1);
+  if (info.cpus > 1) {
+    printf("agingtest: child ran at +%d ticks. Use CPUS=1 to check aging.\n",
+           status);
+    exit(0);
+  }
   int ok = status >= 50 && status < 75;
-  printf("agingtest: priority 5 ran at +%d ticks, priority 4 busy for 75 -> %s\n",
-         status, ok ? "PASS" : "FAIL (use CPUS=1)");
+  printf(
+    "agingtest: priority 5 ran at +%d ticks, priority 4 busy for 75 -> %s\n",
+    status, ok ? "PASS" : "FAIL");
   exit(!ok);
 }

@@ -37,11 +37,13 @@ value(int y, int x, uint64 n, int width)
 static void
 processes(void)
 {
-  static char *state[] = {"UNUSED", "USED", "SLEEPING", "RUNNABLE", "RUNNING", "ZOMBIE"};
+  static char *state[] = {"UNUSED",   "USED",    "SLEEPING",
+                          "RUNNABLE", "RUNNING", "ZOMBIE"};
   static int colors[] = {DIM, TEXT, DIM, GOLD, OK, DANGER};
   move(5, 3);
   color(TEAL);
-  put("PID    PPID   NAME            STATE      PRIO  CPU      MEM KiB   SYSCALLS");
+  put(
+    "PID    PPID   NAME            STATE      PRIO  CPU      MEM KiB   SYSCALLS");
   int first = selected < 15 ? 0 : selected - 14;
   for (int i = first; i < count && i < first + 15; i++) {
     struct procinfo *p = &procs[i];
@@ -92,7 +94,8 @@ control(int key)
   }
   if (key == '+' || key == '-') {
     int prio = p->base_priority + (key == '+' ? -1 : 1);
-    status = setpriority(p->pid, prio) < 0 ? "Priority limit" : "Priority updated";
+    status =
+      setpriority(p->pid, prio) < 0 ? "Priority limit" : "Priority updated";
   }
 }
 

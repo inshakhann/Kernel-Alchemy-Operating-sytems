@@ -2,6 +2,7 @@
 #include "kernel/types.h"
 #include "user/user.h"
 #include "user/tui.h"
+#include "kernel/fs.h" // KALCHEMY[F10]
 
 static char frame[12288];
 static int used;
@@ -80,12 +81,14 @@ void
 clear(void)
 {
   used = 0;
-  put("\033[0m\033[?25l\033[2J\033[H");
+  // KALCHEMY[F8] Terminals with synchronized updates paint on flush.
+  put("\033[0m\033[?2026h\033[?25l\033[2J\033[H");
 }
 
 void
 flush(void)
 {
+  put("\033[?2026l"); // KALCHEMY[F8]
   write(1, frame, used);
   used = 0;
 }
@@ -213,10 +216,17 @@ getkey(void)
 int
 filename(char *name)
 {
-  int n = 0;
+  int n = 0, full = 0;
   for (;;) {
     move(23, 3);
     put("\033[KFile name  ");
+    if (full) {
+      move(23, 32);
+      color(DANGER);
+      put("Name limit is 14 characters");
+      color(TEXT);
+      move(23, 14);
+    }
     name[n] = 0;
     put(name);
     cursor(1);
@@ -224,11 +234,12 @@ filename(char *name)
     int key = getkey();
     if (key == ESC || key == CTRL_Q)
       return 0;
-    if (key == ENTER && n && strcmp(name, ".") && strcmp(name, ".."))
+    if (key == ENTER && !full && n && strcmp(name, ".") && strcmp(name, ".."))
       return 1;
     if (key == BACKSPACE && n)
       n--;
-    if (key >= 33 && key <= 126 && key != '/' && n < 14)
+    full = key >= 33 && key <= 126 && key != '/' && n == DIRSIZ;
+    if (key >= 33 && key <= 126 && key != '/' && n < DIRSIZ)
       name[n++] = key;
   }
 }

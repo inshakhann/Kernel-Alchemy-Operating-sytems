@@ -6,7 +6,7 @@
 //   control-h -- backspace
 //   control-u -- kill line
 //   control-d -- end of file
-//   control-p -- print process list
+//   control-p -- record process list in dmesg (KALCHEMY[F7])
 //
 
 #include <stdarg.h>
@@ -50,7 +50,8 @@ struct {
   int mode, owner; // KALCHEMY[F8] Only the owner may change raw input.
 
   // input circular buffer
-#define INPUT_BUF_SIZE 128
+#define INPUT_BUF_SIZE 1024 // KALCHEMY[F12] Allow pasting into the editor.
+#define COOKED_SIZE 128
   char buf[INPUT_BUF_SIZE];
   uint r; // Read index
   uint w; // Write index
@@ -133,7 +134,7 @@ consoleread(int user_dst, uint64 dst, int n)
     dst++;
     --n;
 
-    if (c == '\n') {
+    if (!(cons.mode & RAW) && c == '\n') { // KALCHEMY[F8]
       // a whole line has arrived, return to
       // the user-level read().
       break;
@@ -167,7 +168,7 @@ consoleintr(int c)
   }
 
   switch (c) {
-  case C('P'): // Print process list.
+  case C('P'): // KALCHEMY[F7] Record process list.
     procdump();
     break;
   case C('U'): // Kill line.
@@ -185,7 +186,7 @@ consoleintr(int c)
     }
     break;
   default:
-    if (c != 0 && cons.e - cons.r < INPUT_BUF_SIZE) {
+    if (c != 0 && cons.e - cons.r < COOKED_SIZE) {
       c = (c == '\r') ? '\n' : c;
 
       // echo back to the user.
@@ -194,7 +195,7 @@ consoleintr(int c)
       // store for consumption by consoleread().
       cons.buf[cons.e++ % INPUT_BUF_SIZE] = c;
 
-      if (c == '\n' || c == C('D') || cons.e - cons.r == INPUT_BUF_SIZE) {
+      if (c == '\n' || c == C('D') || cons.e - cons.r == COOKED_SIZE) {
         // wake up consoleread() if a whole line (or end-of-file)
         // has arrived.
         cons.w = cons.e;
@@ -247,7 +248,7 @@ consoleexit(int pid)
   release(&cons.lock);
   if (owner) {
     consolemode(0);
-    char reset[] = "\033[0m\033[?25h";
+    char reset[] = "\033[?2026l\033[0m\033[?25h"; // KALCHEMY[F8]
     uartwrite(reset, sizeof(reset) - 1);
   }
 }

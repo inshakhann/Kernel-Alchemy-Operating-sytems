@@ -9,11 +9,12 @@ main(int argc, char *argv[])
     fprintf(2, "usage: klog flags   (1=life 2=sched 4=state, sum them, 0=off)\n");
     exit(1);
   }
-  int old = klog(atoi(argv[1]));
-  if (old < 0) { // KALCHEMY[F7]
+  // KALCHEMY[F7] Reject input that atoi would silently turn into zero.
+  if (argv[1][0] < '0' || argv[1][0] > '7' || argv[1][1]) {
     fprintf(2, "klog: expected flags 0..7\n");
     exit(1);
   }
+  int old = klog(atoi(argv[1]));
   printf("klog: flags %d -> %d\n", old, atoi(argv[1]));
   exit(0);
 }

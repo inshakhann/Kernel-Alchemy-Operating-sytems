@@ -151,6 +151,10 @@ main(int argc, char *argv[])
     if (shortname[0] == '_')
       shortname += 1;
 
+    // KALCHEMY[F12] Keep the guest name used by stock xv6 tests.
+    if (strcmp(shortname, "README.md") == 0)
+      shortname = "README";
+
     assert(strlen(shortname) <= DIRSIZ);
 
     inum = ialloc(T_FILE);

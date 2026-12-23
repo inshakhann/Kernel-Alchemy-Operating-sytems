@@ -120,7 +120,8 @@ systemview(void)
     move(10, 6);
     put("4096 bytes per page");
     move(12, 6);
-    put("64 process slots");
+    number(NPROC); // KALCHEMY[F10]
+    put(" process slots");
     move(14, 6);
     put("Priority 0 is highest");
     move(16, 6);
@@ -257,8 +258,9 @@ files(void)
       field(it->name, DIRSIZ);
       reverse(0);
       move(6 + i, 31);
-      put(it->st.type == T_DIR ? "directory" :
-          it->st.type == T_FILE ? "file" : "device");
+      put(it->st.type == T_DIR    ? "directory"
+          : it->st.type == T_FILE ? "file"
+                                  : "device");
       move(6 + i, 51);
       number(it->st.size);
     }
@@ -291,6 +293,7 @@ files(void)
         edit(name);
     } else if (k == 'd' && strcmp(it->name, "..")) {
       move(23, 3);
+      put("\033[K"); // KALCHEMY[F10] Clear any previous error.
       color(DANGER);
       put("Delete ");
       field(it->name, DIRSIZ);
@@ -306,10 +309,11 @@ files(void)
 int
 main(int argc, char **argv)
 {
-  static char *menu[] = {"Task Manager", "Editor", "Files", "Programs", "System", "Shell"};
+  static char *menu[] = {"Task Manager", "Editor", "Files",
+                         "Programs",     "System", "Shell"};
   if (tui_start() < 0)
     exit(1);
-  int nested = strcmp(argv[0], "dashboard") == 0;
+  int nested = argc && strcmp(argv[0], "dashboard") == 0;
   if (!nested)
     splash();
   chdir("/");
@@ -333,8 +337,8 @@ main(int argc, char **argv)
       reverse(0);
     }
     systempanel();
-    hints(nested ? "Up/Down select  Enter open  1-6 jump  q back" :
-                   "Up/Down select  Enter open  1-6 jump");
+    hints(nested ? "Up/Down select  Enter open  1-6 jump  q back"
+                 : "Up/Down select  Enter open  1-6 jump");
     flush();
     int k = getkey_timeout(10);
     if (nested && k == 'q')
@@ -348,12 +352,24 @@ main(int argc, char **argv)
     else if (k != ENTER)
       continue;
     switch (sel) {
-    case 0: run("/taskman", (char *[]){"taskman", 0}, 0); break;
-    case 1: edit(0); break;
-    case 2: files(); break;
-    case 3: launcher(); break;
-    case 4: systemview(); break;
-    case 5: run("/sh", (char *[]){"sh", 0}, 0); break;
+    case 0:
+      run("/taskman", (char *[]){"taskman", 0}, 0);
+      break;
+    case 1:
+      edit(0);
+      break;
+    case 2:
+      files();
+      break;
+    case 3:
+      launcher();
+      break;
+    case 4:
+      systemview();
+      break;
+    case 5:
+      run("/sh", (char *[]){"sh", 0}, 0);
+      break;
     }
   }
   tui_stop();

@@ -3,8 +3,20 @@
 
 enum { TEXT, GOLD = 178, TEAL = 73, DIM = 244, DANGER = 167, OK = 108 };
 enum {
-  BACKSPACE = 8, ENTER = 13, CTRL_Q = 17, CTRL_S = 19, ESC = 27,
-  UP = 256, DOWN, RIGHT, LEFT, HOME, END, DELETE_KEY, PGUP, PGDN
+  BACKSPACE = 8,
+  ENTER = 13,
+  CTRL_Q = 17,
+  CTRL_S = 19,
+  ESC = 27,
+  UP = 256,
+  DOWN,
+  RIGHT,
+  LEFT,
+  HOME,
+  END,
+  DELETE_KEY,
+  PGUP,
+  PGDN
 };
 
 int tui_start(void);

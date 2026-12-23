@@ -37,7 +37,8 @@ main(void)
         dmesg(0, 1) < 0);
   check("invalid counts fail", getsched(&sample, SAMPLE_CAP + 1) < 0 &&
         getprocinfo(pi, -1) < 0 && dmesg((struct logentry *)pi, 0) < 0);
-  check("invalid flags fail", consmode(4) < 0 && klog(8) < 0);
+  check("invalid flags fail", consmode(4) < 0 && klog(8) < 0 &&
+        trace(1UL << 33) < 0); // KALCHEMY[F7]
   printf(fails ? "hellotest: %d FAILED\n" : "hellotest: ALL PASSED\n", fails);
   exit(fails != 0);
 }

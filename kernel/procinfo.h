@@ -4,11 +4,11 @@ struct procinfo {
   int state;
   int syscall_count;
   char name[16];
+  int priority; // KALCHEMY[F5] Effective priority.
   // KALCHEMY[F11] Task Manager counters.
   unsigned long sz;
   int ppid, base_priority;
   unsigned cpu_ticks, ctx_switches, wait_ticks;
-  int priority;   // KALCHEMY[F5] added so ps can show scheduling priority
 };
 
 // KALCHEMY[F7] A snapshot is ordered oldest to newest.

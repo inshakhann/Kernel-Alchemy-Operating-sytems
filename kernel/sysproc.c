@@ -185,7 +185,8 @@ sys_getprocinfo(void)
     safestrcpy(pi.name, p->name, sizeof(pi.name));
     release(&p->lock);
     release(&wait_lock);
-    if (copyout(my_p->pagetable, my_p->sz, addr, (char *)&pi, sizeof(pi)) < 0)
+    if (addr >= my_p->sz || sizeof(pi) > my_p->sz - addr ||
+        copyout(my_p->pagetable, my_p->sz, addr, (char *)&pi, sizeof(pi)) < 0)
       return -1;
     addr += sizeof(pi);
     count++;
@@ -199,6 +200,8 @@ sys_trace(void)
 {
   uint64 mask; // KALCHEMY[F7]
   argaddr(0, &mask);
+  if (mask >= (1UL << 33)) // KALCHEMY[F7] Highest call number is 32.
+    return -1;
   myproc()->tracemask = mask;
   return 0;
 }
@@ -267,7 +270,7 @@ sys_meminfo(void)
   struct proc *p = myproc();
   struct meminfo info = {freepages(), (PHYSTOP - KERNBASE) / PGSIZE,
                          __atomic_load_n(&online, __ATOMIC_RELAXED)};
-  if (!addr || addr >= p->sz)
+  if (!addr || addr >= p->sz || sizeof(info) > p->sz - addr)
     return -1;
   return copyout(p->pagetable, p->sz, addr, (char *)&info, sizeof(info));
 }

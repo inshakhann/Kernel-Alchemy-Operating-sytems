@@ -724,9 +724,7 @@ either_copyin(void *dst, int user_src, uint64 src, uint64 len)
   }
 }
 
-// Print a process listing to console.  For debugging.
-// Runs when user types ^P on console.
-// No lock to avoid wedging a stuck machine further.
+// KALCHEMY[F7] Ctrl-P saves a process listing in the log.
 void
 procdump(void)
 {
@@ -743,14 +741,17 @@ procdump(void)
   struct proc *p;
   char *state;
 
-  // KALCHEMY[F7] Ctrl-P records a snapshot.
   for (p = proc; p < &proc[NPROC]; p++) {
-    if (p->state == UNUSED)
+    acquire(&p->lock);
+    if (p->state == UNUSED) {
+      release(&p->lock);
       continue;
+    }
     if (p->state >= 0 && p->state < NELEM(states) && states[p->state])
       state = states[p->state];
     else
       state = "???";
     event(0, p->pid, "%d %s %s", p->pid, state, p->name);
+    release(&p->lock);
   }
 }
